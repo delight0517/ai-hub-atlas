@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "project_id": "ai-hub-atlas",
+  "name": "AI Atlas Hub",
+  "aliases": [
+    "Atlas Hub",
+    "AI Atlas Hub",
+    "AI 아틀라스 허브",
+    "ai-hub-atlas"
+  ],
+  "entrypoint": "server.py",
+  "discovery_cli": "discovery.py",
+  "default_url": "http://127.0.0.1:3849",
+  "capabilities": [
+    {
+      "name": "work coordination",
+      "endpoint": "/api/work"
+    },
+    {
+      "name": "PSD validation",
+      "endpoint": "/api/psd/contract"
+    },
+    {
+      "name": "art authorization",
+      "endpoint": "/api/art/authorize"
+    },
+    {
+      "name": "agent instructions",
+      "endpoint": "/downloads/atlas-agent-pack.zip"
+    }
+  ],
+  "projects": [
+    "C:\\Users\\delig\\Documents\\Codex\\2026-12-17\\secom-game-atlas\\project.json"
+  ]
+}

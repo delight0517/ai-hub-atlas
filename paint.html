@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob:; connect-src 'self'">
+<title>Atlas · 브러시</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;background:#12151b;color:#e3e9f2;font:14px system-ui}
+aside{width:242px;padding:18px;background:#20242e;height:100vh;overflow:auto}
+h2{margin:0 0 20px;color:#83e3d1}label,small{display:block;margin:14px 0 6px}
+input,button{width:100%;accent-color:#77dbc8}button,input[type=color]{border:0;background:#363e50;color:inherit;border-radius:6px;padding:7px;margin:3px 0;cursor:pointer;height:36px}
+button:hover,button[aria-pressed=true]{outline:2px solid #83e3d1}
+#swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+main{flex:1;height:100vh;position:relative;overflow:hidden;touch-action:none;cursor:crosshair}
+#paper{position:absolute;transform-origin:0 0}canvas{position:absolute;left:0;top:0}
+small,output{color:#a8c0d1;line-height:1.6}#ink{height:45px}
+</style>
+<aside>
+<h2>Atlas / Brush</h2>
+<label>그림 작업 전용 모델<select id="drawingModel"><option value="astra">Astra Low</option><option value="default">CLI 기본 설정</option></select></label>
+<small id="modelStatus">그림 작업 실행기에만 적용됩니다.</small>
+<label>바탕 PNG<input type="file" id="base" accept="image/png"></label>
+<label>획 불러오기<input type="file" id="open" accept=".json"></label>
+<label>팔레트 <output id="hex"></output><input type="color" id="ink"></label>
+<div id="swatches"></div>
+<button id="pick" aria-pressed="false">스포이트 · I</button>
+<label>크기 <output id="widthText"></output><input id="size" type="range" min="1" max="240" value="16"></label>
+<label>불투명도 <output id="alphaText"></output><input id="alpha" type="range" min="1" max="100" value="100"></label>
+<button id="undo">실행 취소 · Ctrl Z</button><button id="redo">다시 실행 · Ctrl Y</button>
+<button id="fit">화면 맞춤</button>
+<small>휠로 확대 · 스페이스 + 드래그로 이동<br>새 바탕을 열면 획이 초기화됩니다.</small>
+<label>보호 선화 ID<input id="protected" type="number" min="1" required></label>
+<label>선화 아래<select id="target"><option value="base">밑색</option><option value="shade">명암</option><option value="line">Atlas 추가 선</option></select></label>
+<button id="save">획 저장 · JSON</button><button id="png">투명 레이어 · PNG</button>
+<output id="status">바탕 PNG를 여세요.</output>
+</aside>
+<main><div id="paper"><canvas id="under"></canvas><canvas id="paint"></canvas><canvas id="live"></canvas></div></main>
+<script src="paint.js"></script></html>
