@@ -27,6 +27,13 @@
     {
       "name": "agent instructions",
       "endpoint": "/downloads/atlas-agent-pack.zip"
+    },
+    {
+      "name": "asset registry (Blender-friendly layout)",
+      "cli": "python atlas_assets.py --root <assets_root> list|search|summary|status|bump",
+      "scaffold_cli": "python asset_layout.py new|check|migrate|rollback",
+      "doc": "docs/ASSET_LAYOUT.md",
+      "root_env": "ATLAS_ASSET_ROOT"
     }
   ],
   "projects": [
