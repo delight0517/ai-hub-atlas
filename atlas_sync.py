@@ -225,6 +225,9 @@ def run(cmd, spec=""):
     only_game, _, only = spec.partition("/")
     lines, ok = [], True
     for game in ([only_game] if only_game else list(games())):
+        if not only_game and source_dir(game) is None:
+            lines.append(f"{game}: parked (no source set)")
+            continue
         try:
             names = assets(game, only)
             if not names:

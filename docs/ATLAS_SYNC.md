@@ -21,6 +21,10 @@ Files: `C:/Users/delig/Documents/AtlasBlender/<game>/sync/<asset>.blend`, `state
 When it runs: by hand / by the agent after editing a source GLB, from the Blender panel's **Push to Game**
 (if the file was rebuilt, use File > Revert), and at the start of `roblox_release.py release`.
 
+## Adding a game
+Add an entry to `roblox_games.json` (same keys as the others), then `set-source <game> <GLB folder>`.
+No code change. A game without a source is skipped by a plain `sync` (parked).
+
 ## Agent rule
 After changing a game's GLB (or `models/manifest.json`), run `python atlas_sync.py sync <game>`.
 Do not register these assets in `atlas_blend.py` too (that would make a second editable copy).
@@ -30,4 +34,4 @@ Do not register these assets in `atlas_blend.py` too (that would make a second e
   drawn by code in `world3d.js`, which cannot be turned into Blender meshes. Editing that code changes no blend.
   A slot starts as `new` (placeholder cube, not pushed until you save an edit).
 - A rebuilt blend holds what the GLB holds: modifiers are applied, lights/cameras/helpers are gone (see `.backups`).
-- Folder games (Desert Racing): only `*.glb` directly inside the source folder. Source not found on this PC yet.
+- Folder games (Desert Racing): only `*.glb` directly inside the source folder. Parked by user (2026-12-19); source is in the moasis game lobby.
