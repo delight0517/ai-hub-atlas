@@ -39,6 +39,15 @@ Migration never moves or deletes originals: it copies, records sha256 in `.migra
 skips existing destinations, and rollback removes only files whose hash is unchanged.
 Run the dry-run plan first and review it before `--apply`.
 
+## Game Council Studio integration (read-only)
+The desktop app (`scratch/game-council-studio`, Workbench > assets tab) reads the same tree directly:
+it scans `<root>/<game>/<asset_id>/meta.json` in Node (no Python needed) and never writes.
+- Root: env `ATLAS_ASSET_ROOT` (same variable as `atlas_assets.py`) or `atlasAssetRoot` in `data/workbench/config.json`.
+- The root appears as "Atlas 에셋 레이아웃": every model/image under it is listed (insert/preview as before)
+  with a `[status vN]` badge taken from the asset's meta.json.
+- `GET /api/wb/atlas-assets` returns `{root, assets:[{game, asset_id, kind, status, version, owner, engines, updated}]}`.
+- Changing status/version stays with `atlas_assets.py status|bump`; the app picks changes up on reload.
+
 ## Hooks for other Blender sessions
 The Blender import/push sessions should read `meta.json` for `engines` and write results to
 `textures/baked/` and `exports/<engine>/`, then call `atlas_assets.py bump`.
