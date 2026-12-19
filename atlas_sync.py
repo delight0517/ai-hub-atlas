@@ -6,6 +6,7 @@ No watcher/daemon: runs only when you call it (or from Blender 'Push' / roblox_r
   python atlas_sync.py resolve game/asset --take blend|source
   python atlas_sync.py new game/asset               # starter .blend for an asset with no source yet
   python atlas_sync.py set-source <game> <dir>      # where that game's GLB source lives
+  python atlas_sync.py fbx game/asset <file.fbx>    # FBX -> blend -> GLB into the game (Blender does the FBX part)
 
 Games come from roblox_games.json (asset_source); adapter 'pangpang' from push_targets.json.
 Files: <root>/<game>/sync/<asset>.blend + state.json (last synced hashes) + .backups (3 per asset).
@@ -27,7 +28,18 @@ KEEP = 3
 def worker(job_p):
     job = json.loads(Path(job_p).read_text(encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if job["src"]:
+    if job["src"].lower().endswith(".fbx"):
+        from mathutils import Matrix, Vector
+        bpy.ops.import_scene.fbx(filepath=job["src"])
+        bpy.context.view_layer.update()
+        pts = [o.matrix_world @ Vector(c) for o in bpy.data.objects if o.type == "MESH" for c in o.bound_box]
+        if not pts:
+            raise SystemExit("No meshes in FBX")
+        lo, hi = [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+        move = Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))  # origin = bottom center
+        for o in [o for o in bpy.data.objects if o.parent is None]:
+            o.matrix_world = move @ o.matrix_world
+    elif job["src"]:
         bpy.ops.import_scene.gltf(filepath=job["src"])
     else:
         bpy.ops.mesh.primitive_cube_add(size=0.85, location=(0, 0, 0.425))
@@ -272,6 +284,17 @@ def new(spec):
     return f"OK {blend_path(game, name)}"
 
 
+def import_fbx(spec, fbx):
+    game, name = split(spec)
+    src = Path(fbx).resolve()
+    if not src.is_file() or src.suffix.lower() != ".fbx":
+        raise SystemExit(f"ERR not an FBX file: {src}")
+    if target_of(game)["adapter"] == "pangpang" and name not in bp.load_roundtrip().SLOTS:
+        raise SystemExit("ERR PangPang slots: " + ", ".join(sorted(bp.load_roundtrip().SLOTS)))
+    make_blend(game, name, src)  # old blend goes to .backups
+    return f"{spec}: {do_push(game, name)}"
+
+
 def set_source(game, directory):
     data = read_json(games_path())
     if game not in data["games"]:
@@ -288,7 +311,7 @@ def set_source(game, directory):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["status", "sync", "resolve", "new", "set-source"])
+    ap.add_argument("cmd", choices=["status", "sync", "resolve", "new", "set-source", "fbx"])
     ap.add_argument("spec", nargs="?", default="")
     ap.add_argument("directory", nargs="?")
     ap.add_argument("--take", choices=["blend", "source"])
@@ -303,6 +326,10 @@ def main(argv=None):
         print(resolve(a.spec, a.take))
     elif a.cmd == "new":
         print(new(a.spec))
+    elif a.cmd == "fbx":
+        if not a.directory:
+            ap.error("FBX file required")
+        print(import_fbx(a.spec, a.directory))
     else:
         if not a.directory:
             ap.error("directory required")

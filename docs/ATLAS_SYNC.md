@@ -30,8 +30,15 @@ After changing a game's GLB (or `models/manifest.json`), run `python atlas_sync.
 Do not register these assets in `atlas_blend.py` too (that would make a second editable copy).
 
 ## Limits
-- PangPang slots: crate, barrel, rock, edgeRock, palm, flag, lantern. The manifest is empty today: shapes are
-  drawn by code in `world3d.js`, which cannot be turned into Blender meshes. Editing that code changes no blend.
-  A slot starts as `new` (placeholder cube, not pushed until you save an edit).
+- PangPang slots: crate, barrel, rock, edgeRock, edgeRockLight, tower, palm, flag, lantern.
+  Shapes drawn by code in `world3d.js` are turned into GLB with `python pangpang_glb.py export` (three.js
+  GLTFExporter in a private headless browser; only empty slots, `--force` overwrites), then `sync pangpang`.
+  Once a slot has a model, editing its code in `world3d.js` no longer changes what you see (`export --force` to re-take it).
+- Not carried by GLB (stays in code): flag waving and palm sway (re-applied by the loader; keep the flag cloth
+  object named `cloth`), moss, sea/foam/fog/lights, toon materials and outlines.
+- Not slots yet: pirates and cosmetics, pets, kraken, balloons, tar, effects, ground/deck/piles,
+  city buildings/wrecks/street lamps/barriers, harbor room (`dock.js`).
+- FBX: no separate converter needed, `python atlas_sync.py fbx pangpang/<slot> file.fbx` (Blender imports it,
+  origin moved to bottom center, size is NOT changed: 1 unit = 1 tile).
 - A rebuilt blend holds what the GLB holds: modifiers are applied, lights/cameras/helpers are gone (see `.backups`).
 - Folder games (Desert Racing): only `*.glb` directly inside the source folder. Parked by user (2026-12-19); source is in the moasis game lobby.
