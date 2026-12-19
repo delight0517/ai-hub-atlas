@@ -153,5 +153,52 @@
 
     loadRules();
   </script>
+<section class="wrap" style="margin:20px auto">
+  <details class="card" style="display:block">
+    <summary>익명 브라우저 동시 진단</summary>
+    <p>격리된 Chromium 두 개로 로컬 모의 방을 8초간 실행합니다. 기존 프로필은 사용하지 않습니다.</p>
+    <button class="refresh" id="dual-start">진단 시작</button>
+    <button class="refresh" id="dual-stop">중지</button>
+    <pre id="dual-result" style="white-space:pre-wrap">실행 대기</pre>
+  </details>
+</section>
+<script>
+(() => {
+  const result = document.getElementById('dual-result');
+  const start = document.getElementById('dual-start');
+  let timer;
+  async function refresh() {
+    try {
+      const r = await fetch('/api/browser-dual');
+      if (!r.ok) throw Error();
+      const s = await r.json();
+      start.disabled = s.running;
+      const lines = ['상태: ' + (s.running ? '실행 중' : '종료')];
+      lines.push('실행 엔진: ' + (s.runtime ?? '확인 불가'));
+      lines.push('3F CefSharp 검증: ' + (s.cefsharp_verified ? '완료' : '미검증'));
+      if (s.error) lines.push('오류: ' + s.error);
+      for (const p of ['host','guest']) {
+        const v = s.trace.peers[p];
+        lines.push(p + ' ' + JSON.stringify(v.counts) + ' 마지막 프레임(ms): ' + (v.last_frame_ms ?? '-'));
+      }
+      lines.push('시간축 (최근 40개)');
+      for (const e of s.trace.events.slice(-40))
+        lines.push(e.ms.toFixed(1) + ' ms  ' + e.peer + ' ' + e.kind + ' ' + e.value);
+      result.textContent = lines.join('\n');
+      clearTimeout(timer);
+      if (s.running) timer = setTimeout(refresh, 500);
+    } catch { result.textContent = '진단 상태를 조회할 수 없습니다.'; start.disabled = false; }
+  }
+  async function action(name) {
+    try {
+      const r = await fetch('/api/browser-dual/' + name, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+      if (!r.ok) throw Error();
+      await refresh();
+    } catch { result.textContent = '진단 요청 실패'; }
+  }
+  start.onclick = () => action('start');
+  document.getElementById('dual-stop').onclick = () => action('stop');
+})();
+</script>
 </body>
 </html>

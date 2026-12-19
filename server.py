@@ -11,6 +11,10 @@ from art_permission import GrantStore
 from drawing_runner import read_settings as drawing_settings, save_settings as save_drawing_settings
 from psd_reader import validate_psd
 
+from browser_dual_runner import DualRunner
+
+DUAL_RUNNER = DualRunner()
+
 PORT = 3849
 GEMINI_RULES_DIR = Path(r"C:\Users\delig\.gemini\config\rules")
 CODEX_POLICY_DIR = Path(r"C:\Users\delig\.codex\policy-reference")
@@ -128,6 +132,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(data)
             return
         parsed = urlparse(self.path)
+        if parsed.path == "/api/browser-dual":
+            self._send_json(200, DUAL_RUNNER.status())
+            return
         if parsed.path == "/api/projects":
             from discovery import describe
             try:
@@ -166,6 +173,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path in ("/api/browser-dual/start", "/api/browser-dual/stop"):
+            origin = self.headers.get("Origin")
+            if origin != "http://" + self.headers.get("Host", "") or self.headers.get_content_type() != "application/json":
+                self._send_json(403, {"error": "Same-origin JSON required"})
+                return
+            if parsed.path.endswith("/start"):
+                if not DUAL_RUNNER.start():
+                    self._send_json(409, {"error": "Already running"})
+                    return
+            else:
+                DUAL_RUNNER.stop()
+            self._send_json(200, DUAL_RUNNER.status())
+            return
 
         if parsed.path == "/api/drawing/profile":
             try:
