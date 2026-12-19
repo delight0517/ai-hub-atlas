@@ -34,6 +34,11 @@
       "scaffold_cli": "python asset_layout.py new|check|migrate|rollback",
       "doc": "docs/ASSET_LAYOUT.md",
       "root_env": "ATLAS_ASSET_ROOT"
+    },
+    {
+      "name": "roblox release (shared assets -> Rojo build -> Open Cloud publish, rollback)",
+      "cli": "python roblox_release.py status|init|sync|validate|build|publish|rollback|release <game> [--yes]",
+      "doc": "docs/ROBLOX_RELEASE.md"
     }
   ],
   "projects": [
