@@ -1,10 +1,93 @@
 """Atlas roblox_release: one asset source -> Roblox project, build, validate, publish, rollback.
-Safe by default: publish is dry-run unless --yes AND ROBLOX_API_KEY is set. Default version type is Saved (not public)."""
-import argparse, hashlib, json, os, shutil, subprocess, sys, time, urllib.request, urllib.error
+Safe by default: publish is dry-run unless --yes. Default version type is Saved (not public); Published needs the
+same build uploaded as Saved first. API key: env ROBLOX_API_KEY or Windows Credential Manager (set-key)."""
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, time, urllib.request, urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 MAX_BACKUPS = 3
+PLACEHOLDER = re.compile(r'^\s*(print\(.*\)\s*)?$')
+
+
+def cred_target():
+    return os.environ.get("ATLAS_ROBLOX_CRED", "AtlasRoblox:OpenCloudApiKey")
+
+
+def _cred_api():
+    import ctypes
+    from ctypes import wintypes as w
+
+    class CRED(ctypes.Structure):
+        _fields_ = [("Flags", w.DWORD), ("Type", w.DWORD), ("TargetName", w.LPWSTR), ("Comment", w.LPWSTR),
+                    ("LastWritten", w.FILETIME), ("CredentialBlobSize", w.DWORD), ("CredentialBlob", ctypes.c_void_p),
+                    ("Persist", w.DWORD), ("AttributeCount", w.DWORD), ("Attributes", ctypes.c_void_p),
+                    ("TargetAlias", w.LPWSTR), ("UserName", w.LPWSTR)]
+    return ctypes, ctypes.WinDLL("advapi32", use_last_error=True), CRED
+
+
+def read_key():
+    k = os.environ.get("ROBLOX_API_KEY")
+    if k or os.name != "nt":
+        return k
+    ctypes, adv, CRED = _cred_api()
+    p = ctypes.POINTER(CRED)()
+    if not adv.CredReadW(cred_target(), 1, 0, ctypes.byref(p)):
+        return None
+    try:
+        return ctypes.string_at(p.contents.CredentialBlob, p.contents.CredentialBlobSize).decode("utf-16-le")
+    finally:
+        adv.CredFree(p)
+
+
+def write_key(key):
+    ctypes, adv, CRED = _cred_api()
+    blob = key.encode("utf-16-le"); buf = ctypes.create_string_buffer(blob, len(blob))
+    c = CRED(Type=1, TargetName=cred_target(), CredentialBlobSize=len(blob),
+             CredentialBlob=ctypes.cast(buf, ctypes.c_void_p), Persist=2, UserName="roblox-open-cloud")
+    if not adv.CredWriteW(ctypes.byref(c), 0):
+        raise OSError(ctypes.get_last_error(), "CredWrite failed")
+
+
+def set_key(clipboard=False):
+    """The user runs this; the key never appears in argv, chat or files."""
+    ps = ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command"]
+    if clipboard:
+        key = subprocess.run(ps + ["Get-Clipboard -Raw"], capture_output=True, text=True).stdout.strip()
+    else:
+        import getpass
+        key = getpass.getpass("Roblox Open Cloud API key: ").strip()
+    if len(key) < 40 or any(ch.isspace() for ch in key) or "ROBLOSECURITY" in key.upper():
+        return "ERR that does not look like an Open Cloud API key"
+    write_key(key)
+    if clipboard:
+        subprocess.run(ps + ["Set-Clipboard -Value ' '"], capture_output=True)
+    return "OK API key saved to Windows Credential Manager"
+
+
+def account(username=None, user_id=None):
+    """Non-secret account info, kept out of git."""
+    f = cfg_path().with_name("roblox_account.local.json")
+    a = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if username or user_id:
+        a.update({k: v for k, v in (("username", username), ("user_id", user_id)) if v})
+        f.write_text(json.dumps(a, indent=1), encoding="utf-8")
+    return "OK " + json.dumps(a)
+
+
+def set_ids(gid, universe_id, place_id):
+    game(gid)
+    if not (str(universe_id).isdigit() and str(place_id).isdigit()):
+        return "ERR universe_id and place_id must be numbers"
+    d = json.loads(cfg_path().read_text(encoding="utf-8"))
+    d["games"][gid].update(universe_id=str(universe_id), place_id=str(place_id))
+    cfg_path().write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return f"OK ids saved for {gid}"
+
+
+def playable(gid):
+    """False while the only Luau code is the scaffold placeholder."""
+    src = Path(game(gid)["roblox_dir"]) / "src"
+    return any(not PLACEHOLDER.match(f.read_text(encoding="utf-8-sig")) for f in src.rglob("*.lua*"))
 
 
 def cfg_path():
@@ -99,13 +182,18 @@ def build(gid):
 def publish(gid, version_type="Saved", yes=False):
     g = game(gid); uni, place = g.get("universe_id"), g.get("place_id")
     target = Path(g["roblox_dir"]) / "build" / f"{gid}.rbxlx"
-    key = os.environ.get("ROBLOX_API_KEY")
-    missing = [n for n, v in (("universe_id", uni), ("place_id", place), ("ROBLOX_API_KEY env", key),
+    key = read_key()
+    missing = [n for n, v in (("universe_id", uni), ("place_id", place), ("API key (run set-key)", key),
                               ("built file", target.exists())) if not v]
     if missing:
         return "BLOCKED missing: " + ", ".join(missing)
     if version_type not in ("Saved", "Published"):
         return "ERR version_type"
+    if not playable(gid):
+        return "BLOCKED no gameplay code (scaffold only); refusing to upload"
+    digest = f"{place}:{sha(target)}"; saved = Path(g["roblox_dir"]) / "last_saved.sha256"
+    if version_type == "Published" and (not saved.exists() or saved.read_text() != digest):
+        return "BLOCKED upload this exact build as Saved and check it in Studio first"
     if not yes:
         return f"DRY-RUN would POST {target.name} to place {place} as {version_type}; add --yes"
     bk = Path(g["roblox_dir"]) / "backups"; bk.mkdir(exist_ok=True)
@@ -119,6 +207,10 @@ def publish(gid, version_type="Saved", yes=False):
         body = urllib.request.urlopen(req, timeout=60).read().decode()
     except urllib.error.HTTPError as e:
         return f"ERR HTTP {e.code}"
+    except urllib.error.URLError as e:
+        return f"ERR network {e.reason}"
+    if version_type == "Saved":
+        saved.write_text(digest)
     return f"OK published {version_type} {body}"
 
 
@@ -143,7 +235,7 @@ def status(gid=None):
         rd = Path(g["roblox_dir"]); src = g.get("asset_source")
         out[k] = {"source_ok": bool(src) and Path(src).is_dir(), "scaffolded": (rd / "default.project.json").exists(),
                   "built": (rd / "build" / f"{k}.rbxlx").exists(), "ids_set": bool(g.get("universe_id") and g.get("place_id")),
-                  "api_key": bool(os.environ.get("ROBLOX_API_KEY")), "rojo": bool(shutil.which("rojo"))}
+                  "api_key": bool(read_key()), "playable": playable(k), "rojo": bool(shutil.which("rojo"))}
     return json.dumps(out, indent=1)
 
 
@@ -169,18 +261,31 @@ def release(gid, yes=False, version_type="Saved"):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("cmd", choices=["status", "init", "sync", "validate", "build", "publish", "rollback", "release"])
+    ap.add_argument("cmd", choices=["status", "init", "sync", "validate", "build", "publish", "rollback", "release",
+                                    "set-key", "set-ids", "account"])
     ap.add_argument("game", nargs="?")
+    ap.add_argument("ids", nargs="*", help="set-ids: universe_id place_id")
+    ap.add_argument("--clipboard", action="store_true", help="set-key: read the key from the clipboard, then clear it")
+    ap.add_argument("--username")
+    ap.add_argument("--user-id")
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--version-type", default="Saved")
     a = ap.parse_args(argv)
     if a.cmd == "status":
         print(status(a.game)); return 0
+    if a.cmd in ("set-key", "account"):
+        r = set_key(a.clipboard) if a.cmd == "set-key" else account(a.username, a.user_id)
+        print(r)
+        return 0 if r.startswith("OK") else 1
     if not a.game:
         ap.error("game required")
     fn = {"init": scaffold, "sync": sync_assets, "validate": validate, "build": build}.get(a.cmd)
     if fn:
         r = fn(a.game)
+    elif a.cmd == "set-ids":
+        if len(a.ids) != 2:
+            ap.error("set-ids <game> <universe_id> <place_id>")
+        r = set_ids(a.game, *a.ids)
     elif a.cmd == "publish":
         r = publish(a.game, a.version_type, a.yes)
     elif a.cmd == "rollback":

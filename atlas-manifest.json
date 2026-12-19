@@ -42,7 +42,7 @@
     },
     {
       "name": "roblox release (shared assets -> Rojo build -> Open Cloud publish, rollback)",
-      "cli": "python roblox_release.py status|init|sync|validate|build|publish|rollback|release <game> [--yes]",
+      "cli": "python roblox_release.py status|init|sync|validate|build|publish|rollback|release <game> [--yes]; set-key [--clipboard] | set-ids <game> <universe> <place> | account",
       "doc": "docs/ROBLOX_RELEASE.md"
     }
   ],
