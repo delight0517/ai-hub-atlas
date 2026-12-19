@@ -36,6 +36,9 @@ class T(unittest.TestCase):
             main.write_text("local x = 1\n")
             self.assertTrue(rr.publish("g").startswith("DRY-RUN"))
             self.assertIn("as Saved", rr.publish("g", "Published", True))
+            (rd / "last_saved.sha256").write_text("2:" + rr.sha(rd / "build" / "g.rbxlx"))
+            self.assertIn("gameplay_ready", rr.publish("g", "Published", True))
+            (rd / "last_saved.sha256").unlink()
         finally:
             os.environ.pop("ROBLOX_API_KEY")
             main.write_text('print("G server ready")\n')

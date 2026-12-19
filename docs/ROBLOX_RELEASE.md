@@ -31,8 +31,9 @@ Studio is only used to check the result; no UI automation.
 6. Questionnaire (age/content) and switching the experience to Public are done by you in Creator Hub.
 
 ## Status (2026-12-19)
-- pangpang: not published. Gameplay code is being written by another session (builds with Rojo, not play-tested);
-  no experience/place created yet; no API key.
+- pangpang: not published. Roblox project has a cosmetic shop, rest rewards and balloon effects only; the core
+  gameplay is NOT ported. No experience/place created yet; no API key.
+- `Published` also needs `"gameplay_ready": true` on the game in `roblox_games.json` (set after a Studio play test).
 - The account already has another public experience (Desktop Expedition : Sanctuary); do not publish onto it.
 - The scaffold check only detects a bare `print`; it does not prove the game works. Play-test in Studio.
 - desert-racing: parked, no source found on this PC.

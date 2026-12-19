@@ -194,6 +194,8 @@ def publish(gid, version_type="Saved", yes=False):
     digest = f"{place}:{sha(target)}"; saved = Path(g["roblox_dir"]) / "last_saved.sha256"
     if version_type == "Published" and (not saved.exists() or saved.read_text() != digest):
         return "BLOCKED upload this exact build as Saved and check it in Studio first"
+    if version_type == "Published" and g.get("gameplay_ready") is not True:
+        return "BLOCKED set gameplay_ready=true in roblox_games.json after a Studio play test"
     if not yes:
         return f"DRY-RUN would POST {target.name} to place {place} as {version_type}; add --yes"
     bk = Path(g["roblox_dir"]) / "backups"; bk.mkdir(exist_ok=True)
