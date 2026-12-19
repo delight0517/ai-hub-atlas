@@ -78,10 +78,52 @@ def set_ids(gid, universe_id, place_id):
     game(gid)
     if not (str(universe_id).isdigit() and str(place_id).isdigit()):
         return "ERR universe_id and place_id must be numbers"
-    d = json.loads(cfg_path().read_text(encoding="utf-8"))
-    d["games"][gid].update(universe_id=str(universe_id), place_id=str(place_id))
-    cfg_path().write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    set_id(gid, "universe_id", universe_id)
+    set_id(gid, "place_id", place_id)
     return f"OK ids saved for {gid}"
+
+
+def ids_path():
+    return cfg_path().with_name("roblox_ids.json")
+
+
+def load_ids():
+    return json.loads(ids_path().read_text(encoding="utf-8")) if ids_path().exists() else {}
+
+
+def set_id(gid, name, value):
+    """name: universe_id | place_id | <passes|products|animations|sounds|meshes>.<key>; 0 = unset."""
+    game(gid)
+    if not str(value).isdigit():
+        return "ERR id must be a number (0 = unset)"
+    head, _, key = name.partition(".")
+    grouped = head in ("passes", "products", "animations", "sounds", "meshes") and re.fullmatch(r"\w+", key)
+    if not (grouped or (head in ("universe_id", "place_id") and not key)):
+        return "ERR name must be universe_id, place_id or passes|products|animations|sounds|meshes.<key>"
+    d = load_ids()
+    g = d.setdefault(gid, {})
+    if grouped:
+        g.setdefault(head, {})[key] = int(value)
+    else:
+        g[head] = int(value)
+    ids_path().write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+    write_ids_module(gid)
+    return f"OK {gid} {name}={value}"
+
+
+def write_ids_module(gid):
+    """Generate src/shared/Ids.luau, which the game's Config reads."""
+    ids = load_ids().get(gid)
+    shared = Path(game(gid)["roblox_dir"]) / "src" / "shared"
+    if ids is None or not shared.is_dir():
+        return
+    lines = ["-- Generated from Atlas roblox_ids.json by roblox_release.py. Do not edit here.", "return {"]
+    for k in ("universe_id", "place_id"):
+        lines.append(f"\t{k} = {int(ids.get(k, 0))},")
+    for group in ("passes", "products", "animations", "sounds", "meshes"):
+        body = "".join(f" {k} = {int(v)}," for k, v in sorted(ids.get(group, {}).items()))
+        lines.append(f"\t{group} = {{{body} }},")
+    (shared / "Ids.luau").write_bytes(("\n".join(lines + ["}"]) + "\n").encode("utf-8"))
 
 
 def playable(gid):
@@ -95,7 +137,12 @@ def cfg_path():
 
 
 def load():
-    return json.loads(cfg_path().read_text(encoding="utf-8"))["games"]
+    games = json.loads(cfg_path().read_text(encoding="utf-8"))["games"]
+    for gid, ids in load_ids().items():
+        for k in ("universe_id", "place_id"):
+            if gid in games and ids.get(k):
+                games[gid][k] = str(ids[k])
+    return games
 
 
 def game(gid):
@@ -169,6 +216,7 @@ def build(gid):
     r = validate(gid)
     if r.startswith("ERR"):
         return r
+    write_ids_module(gid)
     rd = Path(game(gid)["roblox_dir"]); out = rd / "build"; out.mkdir(exist_ok=True)
     target = out / f"{gid}.rbxlx"
     rojo = shutil.which("rojo")
@@ -264,9 +312,9 @@ def release(gid, yes=False, version_type="Saved"):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("cmd", choices=["status", "init", "sync", "validate", "build", "publish", "rollback", "release",
-                                    "set-key", "set-ids", "account"])
+                                    "set-key", "set-ids", "set-id", "account"])
     ap.add_argument("game", nargs="?")
-    ap.add_argument("ids", nargs="*", help="set-ids: universe_id place_id")
+    ap.add_argument("ids", nargs="*", help="set-ids: universe_id place_id; set-id: name number")
     ap.add_argument("--clipboard", action="store_true", help="set-key: read the key from the clipboard, then clear it")
     ap.add_argument("--username")
     ap.add_argument("--user-id")
@@ -288,6 +336,10 @@ def main(argv=None):
         if len(a.ids) != 2:
             ap.error("set-ids <game> <universe_id> <place_id>")
         r = set_ids(a.game, *a.ids)
+    elif a.cmd == "set-id":
+        if len(a.ids) != 2:
+            ap.error("set-id <game> <name> <number>")
+        r = set_id(a.game, *a.ids)
     elif a.cmd == "publish":
         r = publish(a.game, a.version_type, a.yes)
     elif a.cmd == "rollback":

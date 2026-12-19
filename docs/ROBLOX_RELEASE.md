@@ -22,6 +22,17 @@ Studio is only used to check the result; no UI automation.
 - API key: Windows Credential Manager `AtlasRoblox:OpenCloudApiKey` (env `ROBLOX_API_KEY` overrides).
   Passwords and `.ROBLOSECURITY` are never read or stored.
 
+## Ids (`roblox_ids.json`, 0 = unset)
+One file per game for universe/place, Game Pass, Developer Product, animation, sound and mesh ids. Not secrets;
+the API key never goes here.
+
+```powershell
+python roblox_release.py set-id pangpang passes.balloon_gold 123456
+```
+
+Names: `universe_id`, `place_id`, or `passes|products|animations|sounds|meshes.<key>`. The command (and `build`)
+generates `src/shared/Ids.luau`; PangPang's `Config` takes each shop item's id from it by item key.
+
 ## User steps (once per game)
 1. Studio: new Baseplate -> File > Publish to Roblox (creates the experience; stays private).
 2. creator.roblox.com > Open Cloud > API keys: add "universe-places" write for that experience, copy the key.
@@ -31,8 +42,8 @@ Studio is only used to check the result; no UI automation.
 6. Questionnaire (age/content) and switching the experience to Public are done by you in Creator Hub.
 
 ## Status (2026-12-19)
-- pangpang: not published. Roblox project has a cosmetic shop, rest rewards and balloon effects only; the core
-  gameplay is NOT ported. No experience/place created yet; no API key.
+- pangpang: not published. Core gameplay is ported; story mode, city map and treasure fruits are not.
+  universe/place ids and API key are not registered.
 - `Published` also needs `"gameplay_ready": true` on the game in `roblox_games.json` (set after a Studio play test).
 - The account already has another public experience (Desktop Expedition : Sanctuary); do not publish onto it.
 - The scaffold check only detects a bare `print`; it does not prove the game works. Play-test in Studio.

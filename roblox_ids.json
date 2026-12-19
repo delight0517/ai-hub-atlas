@@ -1,0 +1,18 @@
+{
+  "pangpang": {
+    "universe_id": 0,
+    "place_id": 0,
+    "passes": {
+      "balloon_gold": 0,
+      "color_violet": 0,
+      "skin_captain": 0
+    },
+    "products": {
+      "balloon_berry": 0,
+      "color_mint": 0
+    },
+    "animations": {},
+    "sounds": {},
+    "meshes": {}
+  }
+}
