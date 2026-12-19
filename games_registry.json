@@ -1,0 +1,13 @@
+{
+ "games": [
+  {"id":"secom-recity","root":"C:/Users/delig/Documents/Codex/2026-12-17/secom-game-atlas","engine":"godot"},
+  {"id":"lava-fortress","root":"C:/Users/delig/Documents/Codex/2026-12-16/lava-fortress-content-workflow","engine":"unknown"},
+  {"id":"roblox-mixamo","root":"C:/Users/delig/Documents/Codex/2026-12-15/roblox-mixamo-atlas-verification","engine":"roblox"},
+  {"id":"pangpang-portfolio","root":"C:/Users/delig/Documents/Codex/2026-12-17/pangpang-portfolio-revision","engine":"unknown"},
+  {"id":"pangpang-atlas-integration","root":"C:/Users/delig/Documents/Codex/2026-12-17/pangpang-atlas-game-integration","engine":"unknown"},
+  {"id":"desktop-expedition","root":"C:/Users/delig/Desktop/app dev/DesktopExpedition","engine":"unknown"},
+  {"id":"ue-asset-atlas","root":"C:/Users/delig/Desktop/app dev/ue-asset-atlas","engine":"unreal","scan_budget_s":240},
+  {"id":"ai-fbx-library","root":"C:/Users/delig/Documents/Codex/2026-11-02/ai-fbx","engine":"unreal"},
+  {"id":"hongik-3d","root":"C:/Users/delig/Documents/Codex/2_3D반_과제","engine":"unreal"}
+ ]
+}
