@@ -13,6 +13,11 @@
   "default_url": "http://127.0.0.1:3849",
   "capabilities": [
     {
+      "name": "two-way Blender <-> game source sync (PangPang, Desert Racing; conflict-safe, on demand)",
+      "cli": "python atlas_sync.py status|sync|resolve|new|set-source",
+      "doc": "docs/ATLAS_SYNC.md"
+    },
+    {
       "name": "work coordination",
       "endpoint": "/api/work"
     },

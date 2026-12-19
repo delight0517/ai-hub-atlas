@@ -13,7 +13,7 @@ adapter 'folder'  : collections ATLAS__<asset> -> <asset>.glb copied into dest (
                     import folder etc.). Textures are packed inside the GLB.
 Never touches Blender UI: always `blender --background`.
 """
-import argparse, hashlib, importlib.util, json, os, shutil, subprocess, sys, tempfile, time
+import argparse, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -74,7 +74,7 @@ def run_blender(exe, blend, script, stage, extra=()):
                     "--python", str(script), "--", *extra, str(stage)] if script.name == "folder_export.py"
                    else [exe, "--background", "--factory-startup", str(blend), "--python-exit-code", "1",
                          "--python", str(script), "--", "--stage", str(stage)],
-                   check=True, timeout=300, creationflags=0x08000000 if os.name == "nt" else 0)
+                   check=True, timeout=300, capture_output=True, creationflags=0x08000000 if os.name == "nt" else 0)
 
 
 def ledger_path(root):
@@ -91,8 +91,38 @@ def write_ledger(root, led):
     p.write_text(json.dumps(led, indent=2), encoding="utf-8")
 
 
-def push(game, blend, dry=False, stage_dir=None):
-    t = load_target(game)
+KEEP = 3
+
+
+def prune(root, led):
+    """Keep only the last KEEP pushes' backups (and, for PangPang, the GLB versions they reference)."""
+    drop, led["pushes"] = led["pushes"][:-KEEP], led["pushes"][-KEEP:]
+    if not drop:
+        return led
+    root = Path(root)
+    for old in drop:
+        if old.get("backup_dir"):
+            shutil.rmtree(old["backup_dir"], ignore_errors=True)
+    if led["pushes"][-1]["adapter"] == "pangpang":
+        models = root / "models"
+        keep = {models / (".atlas-backup-" + p["backup_sha"] + ".json") for p in led["pushes"]}
+        used = set()
+        for m in [models / "manifest.json", *keep]:
+            if m.is_file():
+                used |= {e["file"] for e in json.loads(m.read_text(encoding="utf-8-sig"))["models"].values()}
+        for old in drop:
+            b = models / (".atlas-backup-" + old["backup_sha"] + ".json")
+            if b in keep or not b.is_file():
+                continue
+            for e in json.loads(b.read_text(encoding="utf-8-sig"))["models"].values():
+                if e["file"] not in used and re.fullmatch(r"\w+-[0-9a-f]{16}\.glb", e["file"]):
+                    (models / e["file"]).unlink(missing_ok=True)
+            b.unlink()
+    return led
+
+
+def push(game, blend, dry=False, stage_dir=None, target=None):
+    t = target or load_target(game)
     blend = Path(blend).resolve(strict=True)
     exe = find_blender(t)
     stage = Path(stage_dir or tempfile.mkdtemp(prefix="atlas_push_"))
@@ -100,7 +130,7 @@ def push(game, blend, dry=False, stage_dir=None):
         rt = load_roundtrip()
         subprocess.run([exe, "--background", "--factory-startup", str(blend), "--python-exit-code", "1",
                         "--python", str(UE_ATLAS / "Integrations/Blender/pangpang_export.py"), "--", "--stage", str(stage)],
-                       check=True, timeout=300)
+                       check=True, timeout=300, capture_output=True, creationflags=0x08000000 if os.name == "nt" else 0)
         game_dir = Path(t["game_dir"])
         proposal, token, models, current = rt.plan(stage, game_dir)
         changed = {s: c for s, c in proposal["changes"].items()
@@ -117,7 +147,7 @@ def push(game, blend, dry=False, stage_dir=None):
         led = read_ledger(game_dir)
         led["pushes"].append({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "blend": str(blend), "adapter": "pangpang",
                               "slots": sorted(changed), "backup_sha": before, "manifest_sha": res["manifest_sha256"]})
-        write_ledger(game_dir, led)
+        write_ledger(game_dir, prune(game_dir, led))
         return {**report, "applied": True, "backup": res["backup"], "verified": True}
     # folder adapter
     script = stage.parent / "folder_export.py"
@@ -143,7 +173,7 @@ def push(game, blend, dry=False, stage_dir=None):
     led = read_ledger(dest)
     led["pushes"].append({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "blend": str(blend), "adapter": "folder",
                           "backup_dir": str(bdir), "assets": rec})
-    write_ledger(dest, led)
+    write_ledger(dest, prune(dest, led))
     return {**report, "applied": True, "backup": str(bdir), "verified": True}
 
 
@@ -180,6 +210,9 @@ def main():
     a = ap.parse_args()
     if a.cmd == "push":
         out = push(a.game, a.blend, a.dry_run)
+        if out.get("applied"):
+            import atlas_sync
+            atlas_sync.record_if_managed(a.game, a.blend)
     elif a.cmd == "rollback":
         out = rollback(a.game)
     else:

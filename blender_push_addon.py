@@ -16,6 +16,16 @@ class ATLAS_OT_push(bpy.types.Operator):
             return {"CANCELLED"}
         bpy.ops.wm.save_mainfile()
         game = context.scene.atlas_push_game
+        blend = Path(bpy.data.filepath)
+        # Synced blend (<root>/<game>/sync/<asset>.blend): go through atlas_sync so a changed source is never overwritten.
+        if blend.parent.name == "sync" and (blend.parent / "state.json").is_file():
+            r = subprocess.run(["python", str(PUSH.with_name("atlas_sync.py")), "sync", f"{blend.parent.parent.name}/{blend.stem}"],
+                               capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
+            msg = (r.stdout or r.stderr).strip()[-300:]
+            if ": import" in msg:
+                msg += " | source was newer: use File > Revert to reload"
+            self.report({"ERROR"} if r.returncode else {"INFO"}, msg)
+            return {"CANCELLED"} if r.returncode else {"FINISHED"}
         r = subprocess.run([sys.executable if False else "python", str(PUSH), "push", game, bpy.data.filepath],
                            capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
         if r.returncode:

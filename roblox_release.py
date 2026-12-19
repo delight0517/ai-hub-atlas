@@ -54,8 +54,12 @@ def sync_assets(gid):
     mf_path = dst / "asset_manifest.json"
     old = json.loads(mf_path.read_text()) if mf_path.exists() else {}
     new, changed = {}, []
+    web = Path(src) / "manifest.json"  # PangPang keeps old GLB versions; ship only the ones in use
+    used = {e["file"] for e in json.loads(web.read_text(encoding="utf-8-sig")).get("models", {}).values()} if web.exists() else None
     for pat in g["asset_glob"]:
         for f in sorted(Path(src).glob(pat)):
+            if used is not None and f.suffix == ".glb" and f.name not in used:
+                continue
             h = sha(f); new[f.name] = h
             if old.get(f.name) != h:
                 shutil.copy2(f, dst / f.name); changed.append(f.name)
@@ -145,7 +149,14 @@ def status(gid=None):
 
 def release(gid, yes=False, version_type="Saved"):
     """One command: init -> sync -> validate -> build -> publish."""
-    steps = [scaffold(gid), sync_assets(gid)]
+    steps = [scaffold(gid)]
+    import atlas_sync
+    if atlas_sync.managed(gid):  # bring Blender edits and source edits together before shipping
+        out, ok = atlas_sync.run("sync", gid)
+        if not ok:
+            return "\n".join(steps + [out, "BLOCKED resolve atlas_sync first"])
+        steps.append(out)
+    steps.append(sync_assets(gid))
     if steps[-1].startswith(("BLOCKED", "ERR")):
         return "\n".join(steps)
     for fn in (validate, build):
