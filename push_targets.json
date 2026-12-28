@@ -1,6 +1,0 @@
-{
-  "pangpang": {"adapter": "pangpang", "game_dir": "C:/Users/delig/Desktop/app dev/brainwire-wt-3d/public/games/pangpang"},
-  "lava_fortress": {"adapter": "folder", "dest": "C:/Users/delig/Documents/AtlasBlender/_push_out/lava_fortress"},
-  "hongik_3d": {"adapter": "folder", "dest": "C:/Users/delig/Documents/AtlasBlender/_push_out/hongik_3d"},
-  "desktop_expedition": {"adapter": "folder", "dest": "C:/Users/delig/Documents/AtlasBlender/_push_out/desktop_expedition"}
-}

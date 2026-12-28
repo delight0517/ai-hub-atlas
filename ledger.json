@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "revision": 0,
+  "routes": {
+    "atlas-bbs": {"kind":"github","repository":"delight0517/ai-hub-atlas","branch":"master"},
+    "brainwire": {"kind":"github","repository":"delight0517/brainwire-app","branch":"main"}
+  },
+  "leases": [],
+  "events": []
+}
