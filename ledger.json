@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 11,
+  "revision": 12,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -155,7 +155,8 @@
         "."
       ],
       "expiresAt": 1798499067,
-      "released": false
+      "released": true,
+      "releasedAt": 1798498215
     }
   ],
   "events": []
