@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 7,
+  "revision": 8,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -98,7 +98,8 @@
         "MOBILE_AUTOMATION.md"
       ],
       "expiresAt": 1798497516,
-      "released": false
+      "released": true,
+      "releasedAt": 1798496764
     },
     {
       "topic": "mobile-bbs-control",
@@ -116,7 +117,8 @@
         "AGENTS.md"
       ],
       "expiresAt": 1798497620,
-      "released": false
+      "released": true,
+      "releasedAt": 1798496764
     }
   ],
   "events": []
