@@ -261,12 +261,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except Exception as e:
                 self._send_json(400, {"ok": False, "error": str(e)})
             return
-        if parsed.path in {"/api/work/check-in", "/api/work/finish", "/api/work/heartbeat"}:
+        if parsed.path in {"/api/work/check-in", "/api/work/finish", "/api/work/heartbeat", "/api/work/done"}:
             length = int(self.headers.get("Content-Length", "0"))
             data = json.loads(self.rfile.read(length).decode("utf-8"))
             try:
                 if parsed.path == "/api/work/check-in":
                     result = WORK_LEDGER.check_in(**data)
+                elif parsed.path == "/api/work/done":
+                    result = {"state": "completed", "work": WORK_LEDGER.record_done(
+                        data.get("task_id", ""), result=data.get("result", {}), owner=data.get("owner", ""))}
                 elif parsed.path == "/api/work/finish":
                     result = {"state": "completed", "work": WORK_LEDGER.finish(data["work_key"], result=data.get("result", {}))}
                 else:
