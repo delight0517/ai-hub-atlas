@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 9,
+  "revision": 10,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -137,7 +137,8 @@
         "test_guard.py"
       ],
       "expiresAt": 1798497717,
-      "released": false
+      "released": true,
+      "releasedAt": 1798496859
     }
   ],
   "events": []
