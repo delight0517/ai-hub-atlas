@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 6,
+  "revision": 7,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -98,6 +98,24 @@
         "MOBILE_AUTOMATION.md"
       ],
       "expiresAt": 1798497516,
+      "released": false
+    },
+    {
+      "topic": "mobile-bbs-control",
+      "device": "chatgpt-cloud",
+      "task": "mobile-gg-entry",
+      "actor": "delight0517",
+      "leaseId": "gg-entry-1798496720",
+      "baseRevision": "0754a5ee8bbe27d8787e618e2830a938ee5e001d",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "bbs-mobile-control"
+      },
+      "paths": [
+        "AGENTS.md"
+      ],
+      "expiresAt": 1798497620,
       "released": false
     }
   ],
