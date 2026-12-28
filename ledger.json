@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 2,
+  "revision": 3,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -11,6 +11,15 @@
       "kind": "github",
       "repository": "delight0517/brainwire-app",
       "branch": "main"
+    },
+    "mobile-bbs-control": {
+      "kind": "github",
+      "repository": "delight0517/ai-hub-atlas",
+      "branch": "bbs-mobile-control"
+    },
+    "for-ai-task-bridge": {
+      "kind": "drive",
+      "fileId": "1OKuo7C8pmx3v_Ud1GY8z-dut-rBLDkQNuWbI198roUU"
     }
   },
   "leases": [
@@ -31,6 +40,26 @@
       ],
       "expiresAt": 1798464997,
       "released": true
+    },
+    {
+      "topic": "mobile-bbs-control",
+      "device": "chatgpt-cloud",
+      "task": "gg-setup-v1",
+      "actor": "delight0517",
+      "leaseId": "gg-setup-control-1798464467",
+      "baseRevision": "ce34aca6754273eb74ff9b88e9241200f8109efe",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "bbs-mobile-control"
+      },
+      "paths": [
+        "AGENT.md",
+        "GG.md",
+        "README.md"
+      ],
+      "expiresAt": 1798465367,
+      "released": false
     }
   ],
   "events": []
