@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 1,
+  "revision": 2,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -30,7 +30,7 @@
         "mobile-bbs-bootstrap-probe"
       ],
       "expiresAt": 1798464997,
-      "released": false
+      "released": true
     }
   ],
   "events": []
