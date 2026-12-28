@@ -1,0 +1,17 @@
+name: Atlas BBS tests
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_bbs_release
+      - run: python -m py_compile bbs_release.py bbs_api.py server.py
