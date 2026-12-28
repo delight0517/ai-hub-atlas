@@ -285,5 +285,6 @@ if __name__ == "__main__":
     with socketserver.TCPServer(("127.0.0.1", PORT), Handler) as httpd:
         url = f"http://127.0.0.1:{PORT}"
         print(f"AI Hub Atlas running at {url}")
-        webbrowser.open(url)
+        if not os.environ.get("ATLAS_NO_BROWSER"):
+            webbrowser.open(url)
         httpd.serve_forever()
