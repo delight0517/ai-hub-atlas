@@ -69,6 +69,26 @@ ChatGPT Actions는 로컬 주소에 직접 연결할 수 없습니다. 인증된
 일반 ChatGPT 대화에 파일을 올리는 것만으로 실행 권한이 생기지는 않습니다.
 에이전트는 사용자의 명시적 승인 없이 approve를 호출하면 안 됩니다.
 
+### Cloudflare 나 Actions 가 검사를 못 할 때 (선택)
+
+`.atlas-work/local_checks.json` 에 저장소별 검사 명령을 직접 적고, PC 에서 실행합니다.
+
+```json
+{"owner/repo": [["npm", "ci"], ["npm", "test"]]}
+```
+
+```sh
+python bbs_release.py verify owner/repo 123
+```
+
+해당 HEAD 를 새로 받아 명령을 돌립니다. **PR 의 코드가 이 PC 에서 실행되므로** 본인 저장소의
+변경을 검토한 뒤에만 쓰세요. 통과해도 다음만 대신합니다: 결제·한도로 시작 못 한 Actions,
+Cloudflare 장애 공지 중에 멈춘 빌드(실패로 끝난 빌드는 major 이상 장애일 때만).
+그 밖의 실패한 검사는 그대로 차단합니다. 승인 절차는 같고, 새 커밋이 오면 다시 돌려야 합니다.
+Windows 에서 `npm` 은 `npm.cmd` 로 적으세요.
+
+Cloudflare 에서 운영 중인 웹사이트의 대체 호스팅은 이 기능에 포함되지 않습니다.
+
 ## 서버 자동 재시작
 
 `launch_ai_hub_atlas.bat`(또는 `python supervise.py`)로 켜면 서버가 비정상 종료될 때 2초부터
