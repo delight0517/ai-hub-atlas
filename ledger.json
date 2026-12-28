@@ -1,10 +1,37 @@
 {
   "schemaVersion": 1,
-  "revision": 0,
+  "revision": 1,
   "routes": {
-    "atlas-bbs": {"kind":"github","repository":"delight0517/ai-hub-atlas","branch":"master"},
-    "brainwire": {"kind":"github","repository":"delight0517/brainwire-app","branch":"main"}
+    "atlas-bbs": {
+      "kind": "github",
+      "repository": "delight0517/ai-hub-atlas",
+      "branch": "master"
+    },
+    "brainwire": {
+      "kind": "github",
+      "repository": "delight0517/brainwire-app",
+      "branch": "main"
+    }
   },
-  "leases": [],
+  "leases": [
+    {
+      "topic": "atlas-bbs",
+      "device": "chatgpt-cloud",
+      "task": "bootstrap-check",
+      "actor": "delight0517",
+      "leaseId": "bootstrap-check-1798464097",
+      "baseRevision": "46c930ae002b9051d2f189e9e3b7947289e27504",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "master"
+      },
+      "paths": [
+        "mobile-bbs-bootstrap-probe"
+      ],
+      "expiresAt": 1798464997,
+      "released": false
+    }
+  ],
   "events": []
 }
