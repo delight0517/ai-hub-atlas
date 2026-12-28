@@ -1,10 +1,25 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
-from bbs_release import ReleaseQueue, Conflict, timestamp, snapshot, deployment_status
+from bbs_release import ReleaseQueue, Conflict, timestamp, snapshot, deployment_status, diagnose
 
 HEAD = "a" * 40
 BASE = "b" * 40
+
+class DiagnoseTests(unittest.TestCase):
+    def run_with(self, message):
+        def run(*args):
+            if "annotations" in args[1]:
+                return json.dumps([{"message": message}])
+            return json.dumps({"check_runs": [{"id": 1, "name": "test", "conclusion": "failure"}]})
+        return diagnose("owner/repo", HEAD, run)
+
+    def test_job_that_never_started_is_not_a_code_failure(self):
+        self.assertIn("코드 실패가 아니며", self.run_with(
+            "The job was not started because recent account payments have failed or your spending limit needs to be increased."))
+        self.assertEqual(self.run_with("Process completed with exit code 1."), "실패한 검사: test")
+
 
 class QueueTests(unittest.TestCase):
     def setUp(self):
