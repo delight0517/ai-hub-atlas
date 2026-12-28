@@ -5,6 +5,7 @@ import os
 import sqlite3
 import subprocess
 import time
+import urllib.request
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -23,6 +24,63 @@ def run_gh(*args):
 
 
 NOT_STARTED = ("account payments", "spending limit")
+
+
+# Automatic recovery: waits double from 1 minute up to 1 hour, then stop for a person.
+MAX_ATTEMPTS = 12
+STALE_RUNNING = 600
+FALLBACK_FILE = Path(__file__).resolve().parent / ".atlas-work" / "fallback_checks.json"
+STATUS_PAGES = {"GitHub": "https://www.githubstatus.com/api/v2/status.json",
+                "Cloudflare": "https://www.cloudflarestatus.com/api/v2/status.json"}
+
+
+def backoff(attempts):
+    return min(60 * 2 ** (attempts - 1), 3600)
+
+
+def outages(fetch=None):
+    """Name providers whose public status page reports trouble. Silent when unreadable."""
+    def get(url):
+        with urllib.request.urlopen(url, timeout=5) as response:
+            return response.read()
+    found = []
+    for name, url in STATUS_PAGES.items():
+        try:
+            state = json.loads((fetch or get)(url))["status"]
+            if state["indicator"] != "none":
+                found.append(name + " 장애 공지: " + state["description"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return "; ".join(found)
+
+
+def substitute_checks(repo, head, checks, passing, run=run_gh, path=FALLBACK_FILE):
+    """Opt-in per repository. True only when every red check is an Actions job that never
+    started (billing/limit) and a listed outside app (e.g. Cloudflare build) succeeded."""
+    try:
+        slugs = json.loads(Path(path).read_text(encoding="utf-8"))[repo]
+        rows = json.loads(run("api", "repos/" + repo + "/commits/" + head + "/check-runs?per_page=100"))["check_runs"]
+        if not any(r.get("conclusion") == "success" and r["app"]["slug"] in slugs for r in rows):
+            return False
+        skipped = set()
+        for row in rows:
+            if row.get("conclusion") != "failure":
+                continue
+            if row["app"]["slug"] != "github-actions":
+                return False
+            notes = json.loads(run("api", "repos/" + repo + "/check-runs/" + str(row["id"]) + "/annotations"))
+            if not any(word in (n.get("message") or "") for n in notes for word in NOT_STARTED):
+                return False
+            skipped.add(row["name"])
+        return all(passing(c) or c.get("name") in skipped for c in checks)
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+        return False
+
+
+def pull_state(repo, number, run=run_gh):
+    pr = json.loads(run("api", "repos/" + repo + "/pulls/" + str(number)))
+    return {"merged": bool(pr["merged"]), "open": pr["state"] == "open",
+            "head": pr["head"]["sha"], "merge_sha": pr.get("merge_commit_sha")}
 
 
 def diagnose(repo, head, run=run_gh):
@@ -60,11 +118,21 @@ def snapshot(repo, number, run=run_gh):
             return c.get("state") == "SUCCESS"
         return c.get("status") == "COMPLETED" and c.get("conclusion") == "SUCCESS"
     green = bool(checks) and all(map(passing, checks))
+    def unfinished(c):
+        if "state" in c:
+            return c.get("state") in ("PENDING", "EXPECTED")
+        return "status" in c and c.get("status") != "COMPLETED"
+    substituted = bool(checks) and not green and substitute_checks(repo, pr["headRefOid"], checks, passing, run)
+    usable = pr["state"] == "OPEN" and not pr["isDraft"]
+    pending = usable and pr["mergeable"] != "CONFLICTING" and (
+        pr["mergeable"] == "UNKNOWN" or
+        (any(map(unfinished, checks)) and all(passing(c) or unfinished(c) for c in checks)))
+    why = "" if green or not checks else diagnose(repo, pr["headRefOid"], run)
+    if substituted:
+        why = "GitHub Actions 가 시작하지 못해 등록된 외부 빌드 검사로 대신 통과 처리"
     return {"head": pr["headRefOid"], "base": base, "base_sha": ref["object"]["sha"],
-            "eligible": pr["state"] == "OPEN" and not pr["isDraft"] and
-            pr["mergeable"] == "MERGEABLE" and green,
-            "url": pr["url"], "checks": len(checks),
-            "why": "" if green or not checks else diagnose(repo, pr["headRefOid"], run)}
+            "eligible": usable and pr["mergeable"] == "MERGEABLE" and (green or substituted),
+            "pending": pending, "url": pr["url"], "checks": len(checks), "why": why}
 
 
 def timestamp(value):
@@ -79,10 +147,12 @@ def timestamp(value):
 
 
 class ReleaseQueue:
-    def __init__(self, path, inspect=snapshot, merge=None, clock=time.time):
+    def __init__(self, path, inspect=snapshot, merge=None, clock=time.time,
+                 pull=pull_state, status=outages):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.inspect, self.merge, self.clock = inspect, merge or self._merge, clock
+        self.pull, self.status = pull, status
         with self.db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS jobs (
@@ -93,6 +163,8 @@ class ReleaseQueue:
                   seq INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL,
                   at REAL NOT NULL, action TEXT NOT NULL);
             """)
+            if "attempts" not in [r["name"] for r in db.execute("PRAGMA table_info(jobs)")]:
+                db.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
 
     @contextmanager
     def db(self):
@@ -153,12 +225,14 @@ class ReleaseQueue:
                 if confirmation != row["snapshot"]["head"]:
                     raise Conflict("Confirm the full reviewed head SHA")
                 state = "waiting"
-                db.execute("UPDATE jobs SET approved=1 WHERE id=?", (job,))
+                db.execute("UPDATE jobs SET approved=1,attempts=0 WHERE id=?", (job,))
             elif action == "pause" and state == "waiting":
                 state = "paused"
             elif action == "resume" and state == "paused" and row["approved"]:
                 state = "waiting"
-            elif action == "cancel" and state in ("paused", "waiting", "blocked"):
+                db.execute("UPDATE jobs SET attempts=0 WHERE id=?", (job,))
+            elif action == "cancel" and (state in ("paused", "waiting", "blocked") or
+                                         (state == "uncertain" and row["attempts"] >= MAX_ATTEMPTS)):
                 state = "cancelled"
             elif action == "delay" and state in ("paused", "waiting"):
                 if due is None:
@@ -178,33 +252,86 @@ class ReleaseQueue:
             raise Conflict("GitHub did not confirm the merge")
         return response["sha"]
 
+    def finish(self, job, state, detail, attempts=0, delay=None, expect="running"):
+        """Store a result. Ignored if another worker already moved the job."""
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            done = db.execute("UPDATE jobs SET state=?,detail=?,attempts=? WHERE id=? AND state=?",
+                              (state, detail, attempts, job, expect)).rowcount
+            if done:
+                if delay is not None:
+                    db.execute("UPDATE jobs SET due=? WHERE id=?", (self.clock() + delay, job))
+                self.event(db, job, state if delay is None else state + "_retry")
+        return self.get(job)
+
+    def later(self, job, reason):
+        """Nothing was merged: wait and check again, keeping the same approval."""
+        n = job["attempts"] + 1
+        notice = self.status()
+        reason += " · " + notice if notice else ""
+        if n >= MAX_ATTEMPTS:
+            return self.finish(job["id"], "blocked", reason + " · 자동 재시도 " + str(n) + "회 모두 실패, 직접 확인 필요", n)
+        wait = backoff(n)
+        return self.finish(job["id"], "waiting", reason + " · " + str(wait // 60) + "분 뒤 자동 재시도 (" + str(n) + "회)", n, wait)
+
+    def recover(self):
+        """Release jobs left running by a crash, then settle unclear merges from GitHub."""
+        now = self.clock()
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for row in db.execute("SELECT id FROM jobs WHERE state='running' AND "
+                                  "(SELECT MAX(at) FROM events WHERE job=jobs.id)<=?", (now - STALE_RUNNING,)).fetchall():
+                db.execute("UPDATE jobs SET state='uncertain',detail=?,due=? WHERE id=?",
+                           ("Worker stopped while running", now, row["id"]))
+                self.event(db, row["id"], "uncertain")
+            row = db.execute("SELECT * FROM jobs WHERE state='uncertain' AND approved=1 AND attempts<? AND due<=? "
+                             "ORDER BY due LIMIT 1", (MAX_ATTEMPTS, now)).fetchone()
+            if row is None:
+                return None
+            job = self.decode(row)
+            # Push the next look forward first, so a second worker does not read it too.
+            db.execute("UPDATE jobs SET due=? WHERE id=?", (now + STALE_RUNNING, job["id"]))
+        n = job["attempts"] + 1
+        try:
+            pr = self.pull(job["repo"], job["pr"])
+        except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError):
+            return self.finish(job["id"], "uncertain", "병합 결과를 아직 못 읽음; 자동 재확인", n, backoff(n), "uncertain")
+        same = pr["head"] == job["snapshot"]["head"]
+        if pr["merged"] and same:
+            return self.finish(job["id"], "merged", "Merge commit: " + str(pr["merge_sha"]) +
+                               "; 자동 확인됨; deployment unverified", expect="uncertain")
+        if pr["open"] and same:
+            return self.finish(job["id"], "waiting", "병합되지 않은 것을 확인; 자동 재시도", n, backoff(n), "uncertain")
+        return self.finish(job["id"], "blocked", "PR이 닫혔거나 HEAD가 바뀜; 새로 등록 필요", expect="uncertain")
+
     def tick(self):
-        # Claim before network access. A crash leaves an unresolved running job.
+        recovered = self.recover()
+        # Claim before network access. A crash leaves a running job for recover().
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT * FROM jobs WHERE state='waiting' AND approved=1 AND due<=? ORDER BY due LIMIT 1",
                              (self.clock(),)).fetchone()
             if row is None:
-                return None
+                return recovered
             job = self.decode(row)
             db.execute("UPDATE jobs SET state='running' WHERE id=?", (job["id"],))
             self.event(db, job["id"], "claimed")
-        state, detail = "blocked", "Snapshot or checks changed"
         try:
             current = self.inspect(job["repo"], job["pr"])
-            old = job["snapshot"]
-            if current["eligible"] and all(current[k] == old[k] for k in ("head", "base", "base_sha")):
-                # Once a merge is attempted, errors can mean the server accepted it.
-                state, detail = "uncertain", "Merge attempted; inspect GitHub before retrying"
-                merge_sha = self.merge(job["repo"], job["pr"], old["head"])
-                state, detail = "merged", "Merge commit: " + str(merge_sha) + "; deployment unverified"
         except (ValueError, OSError, subprocess.SubprocessError, KeyError) as exc:
-            if state == "blocked":
-                detail = "Preflight failed: " + type(exc).__name__
-        with self.db() as db:
-            db.execute("UPDATE jobs SET state=?,detail=? WHERE id=?", (state, detail, job["id"]))
-            self.event(db, job["id"], state)
-        return self.get(job["id"])
+            return self.later(job, "Preflight failed: " + type(exc).__name__)
+        old = job["snapshot"]
+        if current.get("pending") and current.get("head") == old["head"]:
+            return self.later(job, "검사가 아직 끝나지 않음")
+        if not (current["eligible"] and all(current[k] == old[k] for k in ("head", "base", "base_sha"))):
+            return self.finish(job["id"], "blocked", "Snapshot or checks changed")
+        # Once a merge is attempted, errors can mean the server accepted it.
+        try:
+            merge_sha = self.merge(job["repo"], job["pr"], old["head"])
+        except (ValueError, OSError, subprocess.SubprocessError, KeyError):
+            return self.finish(job["id"], "uncertain", "Merge attempted; GitHub 결과를 자동 확인 예정",
+                               job["attempts"], backoff(1))
+        return self.finish(job["id"], "merged", "Merge commit: " + str(merge_sha) + "; deployment unverified")
 
 
 def deployment_status(repo, sha, run=run_gh):

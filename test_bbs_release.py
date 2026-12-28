@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from bbs_release import ReleaseQueue, Conflict, timestamp, snapshot, deployment_status, diagnose
+from bbs_release import ReleaseQueue, Conflict, timestamp, snapshot, deployment_status, diagnose, substitute_checks, outages
 
 HEAD = "a" * 40
 BASE = "b" * 40
@@ -28,7 +28,8 @@ class QueueTests(unittest.TestCase):
         self.snap = dict(head=HEAD, base="main", base_sha=BASE, eligible=True, checks=1)
         self.merges = []
         self.q = ReleaseQueue(Path(self.tmp.name) / "q.db", inspect=lambda *a: dict(self.snap),
-                              merge=lambda *a: self.merges.append(a) or "c"*40, clock=lambda: self.now)
+                              merge=lambda *a: self.merges.append(a) or "c"*40, clock=lambda: self.now,
+                              status=lambda: "")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -65,7 +66,7 @@ class QueueTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.q.change(j["id"], "approve", HEAD)
 
-    def test_merge_error_is_uncertain_and_never_retried(self):
+    def test_merge_error_is_uncertain_and_not_retried_blindly(self):
         def fail(*args):
             raise OSError("network")
         self.q.merge = fail
@@ -95,6 +96,104 @@ class QueueTests(unittest.TestCase):
 
     def test_no_deployment_is_unverified(self):
         self.assertTrue(deployment_status("owner/repo", HEAD, lambda *a: "[]")["note"])
+
+class RecoveryTests(QueueTests):
+    def approved(self):
+        j = self.q.enqueue("owner/repo", 1)
+        self.q.change(j["id"], "approve", HEAD)
+        return j["id"]
+
+    def later(self):
+        self.now += 4000
+        return self.q.tick()
+
+    def broken(self, *a):
+        raise Conflict("GitHub command failed")
+
+    def test_outage_then_back_merges_without_a_person(self):
+        job = self.approved()
+        good, self.q.inspect = self.q.inspect, self.broken
+        self.assertEqual(self.q.tick()["state"], "waiting")
+        self.q.inspect = good
+        self.assertIsNone(self.q.tick())  # still backing off
+        self.assertEqual(self.later()["state"], "merged")
+
+    def test_long_outage_stops_for_a_person(self):
+        self.approved()
+        self.q.inspect = self.broken
+        states = [self.later()["state"] for _ in range(12)]
+        self.assertEqual(states, ["waiting"] * 11 + ["blocked"])
+        self.assertIsNone(self.later())
+
+    def test_pending_checks_wait_but_failed_checks_block(self):
+        self.approved()
+        self.snap.update(eligible=False, pending=True)
+        self.assertEqual(self.q.tick()["state"], "waiting")
+        self.snap.update(eligible=False, pending=False)
+        self.assertEqual(self.later()["state"], "blocked")
+        self.assertEqual(self.merges, [])
+
+    def test_lost_merge_response_is_settled_from_github(self):
+        self.approved()
+        self.q.merge = self.broken
+        self.assertEqual(self.q.tick()["state"], "uncertain")
+        self.q.pull = lambda *a: {"merged": True, "open": False, "head": HEAD, "merge_sha": "c"*40}
+        self.assertEqual(self.later()["state"], "merged")
+
+    def test_unmerged_after_error_is_retried_only_for_the_approved_head(self):
+        job = self.approved()
+        good, self.q.merge = self.q.merge, self.broken
+        self.q.tick()
+        self.q.merge = good
+        self.q.pull = lambda *a: {"merged": False, "open": True, "head": HEAD, "merge_sha": None}
+        self.assertEqual(self.later()["state"], "waiting")
+        self.assertEqual(self.later()["state"], "merged")
+
+        self.snap.update(head=HEAD)
+        other = self.q.enqueue("owner/repo", 2)["id"]
+        self.q.change(other, "approve", HEAD)
+        self.q.merge = self.broken
+        self.q.tick()
+        self.q.pull = lambda *a: {"merged": False, "open": True, "head": "d"*40, "merge_sha": None}
+        self.assertEqual(self.later()["state"], "blocked")
+
+    def test_crashed_worker_is_recovered(self):
+        job = self.approved()
+        with self.q.db() as db:
+            db.execute("UPDATE jobs SET state='running' WHERE id=?", (job,))
+        self.assertIsNone(self.q.tick())
+        self.q.pull = lambda *a: {"merged": True, "open": False, "head": HEAD, "merge_sha": "c"*40}
+        self.assertEqual(self.later()["state"], "merged")
+
+
+class SubstituteTests(unittest.TestCase):
+    def check(self, actions_note, slug="cloudflare-workers-and-pages", listed=True):
+        rows = [{"id": 1, "name": "test", "conclusion": "failure", "app": {"slug": "github-actions"}},
+                {"id": 2, "name": "build", "conclusion": "success", "app": {"slug": slug}}]
+        def run(*a):
+            if "annotations" in a[1]:
+                return json.dumps([{"message": actions_note}])
+            return json.dumps({"check_runs": rows})
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "f.json"
+            if listed:
+                f.write_text(json.dumps({"owner/repo": ["cloudflare-workers-and-pages"]}))
+            checks = [{"name": r["name"], "status": "COMPLETED", "conclusion": r["conclusion"].upper()} for r in rows]
+            return substitute_checks("owner/repo", HEAD, checks,
+                                     lambda c: c["conclusion"] == "SUCCESS", run, f)
+
+    def test_only_never_started_actions_with_a_listed_build(self):
+        note = "not started because recent account payments have failed"
+        self.assertTrue(self.check(note))
+        self.assertFalse(self.check("Process completed with exit code 1."))
+        self.assertFalse(self.check(note, slug="some-bot"))
+        self.assertFalse(self.check(note, listed=False))
+
+    def test_status_page_notice(self):
+        page = json.dumps({"status": {"indicator": "major", "description": "Partial outage"}})
+        self.assertIn("GitHub", outages(lambda url: page))
+        self.assertEqual(outages(lambda url: "not json"), "")
+
 
 if __name__ == "__main__":
     unittest.main()
