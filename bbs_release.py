@@ -4,6 +4,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import tempfile
 import time
 import urllib.request
 import uuid
@@ -77,6 +78,80 @@ def substitute_checks(repo, head, checks, passing, run=run_gh, path=FALLBACK_FIL
         return False
 
 
+LOCAL_FILE = FALLBACK_FILE.with_name("local_checks.json")
+
+
+def cloudflare_indicator(fetch=None):
+    """none, minor, major or critical from the public status page; "none" when unreadable."""
+    try:
+        if fetch is None:
+            with urllib.request.urlopen(STATUS_PAGES["Cloudflare"], timeout=5) as response:
+                return json.loads(response.read())["status"]["indicator"]
+        return json.loads(fetch(STATUS_PAGES["Cloudflare"]))["status"]["indicator"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "none"
+
+
+def excused_by_provider(repo, head, checks, passing, run=run_gh, indicator=cloudflare_indicator):
+    """True when nothing that is red or missing is a real test result: Actions jobs that
+    never started, or Cloudflare builds stuck or failed during a Cloudflare incident."""
+    try:
+        bad = [c for c in checks if not passing(c)]
+        if not bad:
+            return not checks and indicator() != "none"
+        rows = json.loads(run("api", "repos/" + repo + "/commits/" + head + "/check-runs?per_page=100"))["check_runs"]
+        by_name = {}
+        for row in rows:
+            by_name.setdefault(row["name"], []).append(row)
+        level = None
+        for check in bad:
+            found = by_name.get(check.get("name"))
+            if not found:
+                return False
+            for row in found:
+                if row.get("conclusion") == "success":
+                    continue
+                slug = row["app"]["slug"]
+                if slug == "github-actions" and row.get("conclusion") == "failure":
+                    notes = json.loads(run("api", "repos/" + repo + "/check-runs/" + str(row["id"]) + "/annotations"))
+                    if any(word in (n.get("message") or "") for n in notes for word in NOT_STARTED):
+                        continue
+                    return False
+                if not slug.startswith("cloudflare"):
+                    return False
+                level = level or indicator()
+                waiting = row.get("conclusion") is None
+                if level not in (("minor", "major", "critical") if waiting else ("major", "critical")):
+                    return False
+        return True
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+        return False
+
+
+def run_local_checks(repo, head, path=LOCAL_FILE, run=subprocess.run):
+    """Run the commands the owner listed for this repository on a fresh copy of one commit.
+    This executes the pull request's code on this computer, so only listed repositories run."""
+    try:
+        commands = json.loads(Path(path).read_text(encoding="utf-8"))[repo]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Conflict("No local checks listed for " + repo + " in " + str(path))
+    if not commands or not all(isinstance(c, list) and c and all(isinstance(a, str) for a in c) for c in commands):
+        raise Conflict("Local checks must be a non-empty list of argument lists")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        copy = str(Path(tmp) / "src")
+        steps = [(["gh", "repo", "clone", repo, copy], tmp),
+                 (["git", "fetch", "-q", "origin", head], copy),
+                 (["git", "checkout", "-q", "--detach", head], copy)]
+        for command, cwd in steps + [(c, copy) for c in commands]:
+            try:
+                done = run(command, cwd=cwd, timeout=900, check=False)
+            except (OSError, subprocess.SubprocessError) as exc:
+                return False, " ".join(command) + ": " + type(exc).__name__
+            if done.returncode:
+                return False, " ".join(command) + ": exit " + str(done.returncode)
+    return True, str(len(commands)) + " local command(s) passed"
+
+
 def pull_state(repo, number, run=run_gh):
     pr = json.loads(run("api", "repos/" + repo + "/pulls/" + str(number)))
     return {"merged": bool(pr["merged"]), "open": pr["state"] == "open",
@@ -100,7 +175,7 @@ def diagnose(repo, head, run=run_gh):
         return "실패 이유를 읽지 못함"
 
 
-def snapshot(repo, number, run=run_gh):
+def snapshot(repo, number, run=run_gh, indicator=None):
     if not isinstance(repo, str) or len(repo.split("/")) != 2 or not all(
         part and all(c.isalnum() or c in "-_." for c in part) for part in repo.split("/")
     ):
@@ -130,7 +205,10 @@ def snapshot(repo, number, run=run_gh):
     why = "" if green or not checks else diagnose(repo, pr["headRefOid"], run)
     if substituted:
         why = "GitHub Actions 가 시작하지 못해 등록된 외부 빌드 검사로 대신 통과 처리"
-    return {"head": pr["headRefOid"], "base": base, "base_sha": ref["object"]["sha"],
+    excused = (usable and pr["mergeable"] == "MERGEABLE" and not (green or substituted)
+               and excused_by_provider(repo, pr["headRefOid"], checks, passing, run,
+                                       indicator or cloudflare_indicator))
+    return {"head": pr["headRefOid"], "base": base, "base_sha": ref["object"]["sha"], "excused": excused,
             "eligible": usable and pr["mergeable"] == "MERGEABLE" and (green or substituted),
             "pending": pending, "url": pr["url"], "checks": len(checks), "why": why}
 
@@ -148,11 +226,11 @@ def timestamp(value):
 
 class ReleaseQueue:
     def __init__(self, path, inspect=snapshot, merge=None, clock=time.time,
-                 pull=pull_state, status=outages):
+                 pull=pull_state, status=outages, local=run_local_checks):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.inspect, self.merge, self.clock = inspect, merge or self._merge, clock
-        self.pull, self.status = pull, status
+        self.pull, self.status, self.local = pull, status, local
         with self.db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS jobs (
@@ -163,6 +241,8 @@ class ReleaseQueue:
                   seq INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL,
                   at REAL NOT NULL, action TEXT NOT NULL);
             """)
+            db.execute("CREATE TABLE IF NOT EXISTS local_passes (repo TEXT, head TEXT, at REAL, "
+                       "PRIMARY KEY (repo, head))")
             if "attempts" not in [r["name"] for r in db.execute("PRAGMA table_info(jobs)")]:
                 db.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
 
@@ -200,8 +280,35 @@ class ReleaseQueue:
         with self.db() as db:
             return [dict(r) for r in db.execute("SELECT * FROM events WHERE job=? ORDER BY seq", (job,))]
 
-    def enqueue(self, repo, pr, due=None):
+    def look(self, repo, pr):
+        """Current snapshot, counting a local pass only where no real check result is red."""
         snap = self.inspect(repo, pr)
+        if not snap.get("eligible") and snap.get("excused"):
+            with self.db() as db:
+                if db.execute("SELECT 1 FROM local_passes WHERE repo=? AND head=?", (repo, snap["head"])).fetchone():
+                    snap.update(eligible=True, pending=False, why="외부 검사를 쓸 수 없어 이 PC 의 로컬 검사로 대신 통과 처리")
+        return snap
+
+    def verify(self, repo, pr):
+        """Run local checks for the current head and refresh a paused job for it."""
+        head = self.inspect(repo, pr)["head"]
+        ok, detail = self.local(repo, head)
+        with self.db() as db:
+            if ok:
+                db.execute("INSERT OR REPLACE INTO local_passes VALUES(?,?,?)", (repo, head, self.clock()))
+            else:
+                db.execute("DELETE FROM local_passes WHERE repo=? AND head=?", (repo, head))
+        snap = self.look(repo, pr)
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for row in db.execute("SELECT * FROM jobs WHERE repo=? AND pr=? AND state='paused' AND approved=0",
+                                  (repo, pr)).fetchall():
+                db.execute("UPDATE jobs SET snapshot=? WHERE id=?", (json.dumps(snap), row["id"]))
+                self.event(db, row["id"], "local_pass" if ok else "local_fail")
+        return {"head": head, "passed": ok, "detail": detail, "eligible": snap["eligible"]}
+
+    def enqueue(self, repo, pr, due=None):
+        snap = self.look(repo, pr)
         when = self.clock() if due is None else timestamp(due)
         job = uuid.uuid4().hex
         with self.db() as db:
@@ -317,7 +424,7 @@ class ReleaseQueue:
             db.execute("UPDATE jobs SET state='running' WHERE id=?", (job["id"],))
             self.event(db, job["id"], "claimed")
         try:
-            current = self.inspect(job["repo"], job["pr"])
+            current = self.look(job["repo"], job["pr"])
         except (ValueError, OSError, subprocess.SubprocessError, KeyError) as exc:
             return self.later(job, "Preflight failed: " + type(exc).__name__)
         old = job["snapshot"]
@@ -365,6 +472,8 @@ def main():
     act.add_argument("job"); act.add_argument("action", choices=["approve", "pause", "resume", "cancel", "delay"])
     act.add_argument("--confirmation"); act.add_argument("--due")
     sub.add_parser("tick"); sub.add_parser("worker")
+    check = sub.add_parser("verify", help="run local checks when outside checks cannot run")
+    check.add_argument("repo"); check.add_argument("pr", type=int)
     args = parser.parse_args()
     q = ReleaseQueue(args.db)
     try:
@@ -374,6 +483,8 @@ def main():
                 time.sleep(5)
         elif args.cmd == "list":
             result = q.list()
+        elif args.cmd == "verify":
+            result = q.verify(args.repo, args.pr)
         elif args.cmd == "enqueue":
             result = q.enqueue(args.repo, args.pr, args.due)
         elif args.cmd == "action":

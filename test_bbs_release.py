@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from bbs_release import ReleaseQueue, Conflict, timestamp, snapshot, deployment_status, diagnose, substitute_checks, outages
+from bbs_release import ReleaseQueue, Conflict, timestamp, snapshot, deployment_status, diagnose, substitute_checks, outages, excused_by_provider, run_local_checks
 
 HEAD = "a" * 40
 BASE = "b" * 40
@@ -92,7 +92,7 @@ class QueueTests(unittest.TestCase):
                 return json.dumps(dict(headRefOid=HEAD, baseRefName="main", state="OPEN",
                     isDraft=False, mergeable="MERGEABLE", statusCheckRollup=[], url="test"))
             return json.dumps({"object": {"sha": BASE}})
-        self.assertFalse(snapshot("owner/repo", 1, run)["eligible"])
+        self.assertFalse(snapshot("owner/repo", 1, run, lambda: "none")["eligible"])
 
     def test_no_deployment_is_unverified(self):
         self.assertTrue(deployment_status("owner/repo", HEAD, lambda *a: "[]")["note"])
@@ -164,6 +164,57 @@ class RecoveryTests(QueueTests):
         self.assertIsNone(self.q.tick())
         self.q.pull = lambda *a: {"merged": True, "open": False, "head": HEAD, "merge_sha": "c"*40}
         self.assertEqual(self.later()["state"], "merged")
+
+
+class LocalFallbackTests(QueueTests):
+    def test_local_pass_opens_only_an_excused_head(self):
+        self.q.local = lambda repo, head: (True, "ok")
+        self.snap.update(eligible=False, excused=False)
+        job = self.q.enqueue("owner/repo", 1)["id"]
+        self.assertFalse(self.q.verify("owner/repo", 1)["eligible"])  # real red check stays red
+        self.snap["excused"] = True
+        self.assertTrue(self.q.verify("owner/repo", 1)["eligible"])
+        self.q.change(job, "approve", HEAD)
+        self.assertEqual(self.q.tick()["state"], "merged")
+
+    def test_new_head_or_failed_run_is_not_covered(self):
+        self.q.local = lambda repo, head: (True, "ok")
+        self.snap.update(eligible=False, excused=True)
+        self.q.verify("owner/repo", 1)
+        self.snap["head"] = "d"*40
+        self.assertFalse(self.q.look("owner/repo", 1)["eligible"])
+        self.snap["head"] = HEAD
+        self.q.local = lambda repo, head: (False, "exit 1")
+        self.assertFalse(self.q.verify("owner/repo", 1)["eligible"])
+
+
+class ExcuseTests(unittest.TestCase):
+    def excused(self, conclusion, level, slug="cloudflare-workers-and-pages"):
+        def run(*a):
+            return json.dumps({"check_runs": [{"id": 1, "name": "build", "conclusion": conclusion,
+                                               "app": {"slug": slug}}]})
+        return excused_by_provider("owner/repo", HEAD, [{"name": "build", "ok": False}],
+                                   lambda c: c["ok"], run, lambda: level)
+
+    def test_cloudflare_is_excused_only_during_an_incident(self):
+        self.assertTrue(self.excused(None, "minor"))
+        self.assertTrue(self.excused("failure", "major"))
+        self.assertFalse(self.excused("failure", "minor"))
+        self.assertFalse(self.excused(None, "none"))
+        self.assertFalse(self.excused(None, "critical", slug="other-ci"))
+
+    def test_local_checks_need_an_owner_list_and_stop_on_failure(self):
+        ran = []
+        def run(command, **kw):
+            ran.append(command[0])
+            return type("R", (), {"returncode": 1 if command[0] == "bad" else 0})
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "l.json"
+            f.write_text(json.dumps({"owner/repo": [["bad"], ["never"]]}))
+            self.assertEqual(run_local_checks("owner/repo", HEAD, f, run)[0], False)
+            self.assertNotIn("never", ran)
+            with self.assertRaises(Conflict):
+                run_local_checks("other/repo", HEAD, f, run)
 
 
 class SubstituteTests(unittest.TestCase):
