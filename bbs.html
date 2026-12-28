@@ -37,7 +37,7 @@ async function refresh(){
  try{
  const data=await api('jobs');$('jobs').replaceChildren();$('message').textContent='';
  for(const j of data.jobs){
- const a=el('article','');a.append(el('h2',j.repo+' #'+j.pr),el('p','상태 '+j.state+' · '+new Date(j.due*1000).toLocaleString()),el('pre','HEAD '+j.snapshot.head+'\nBASE '+j.snapshot.base_sha+'\n검사 '+j.snapshot.checks+'개 · '+(j.snapshot.eligible?'통과':'미충족')),el('p',j.detail));
+ const a=el('article','');a.append(el('h2',j.repo+' #'+j.pr),el('p','상태 '+j.state+' · '+new Date(j.due*1000).toLocaleString()),el('pre','HEAD '+j.snapshot.head+'\nBASE '+j.snapshot.base_sha+'\n검사 '+j.snapshot.checks+'개 · '+(j.snapshot.eligible?'통과':'미충족')+(j.snapshot.why?'\n'+j.snapshot.why:'')),el('p',j.detail));
  const actions=el('div','');actions.className='actions';
  const button=(label,fn)=>{const b=el('button',label);b.onclick=fn;actions.append(b)};
  if(j.state==='paused'&&!j.approved&&j.snapshot.eligible)button('검토 후 승인',()=>{

@@ -22,6 +22,26 @@ def run_gh(*args):
     return p.stdout
 
 
+NOT_STARTED = ("account payments", "spending limit")
+
+
+def diagnose(repo, head, run=run_gh):
+    """Say why checks are not green. A job that never started is not a code failure."""
+    try:
+        rows = json.loads(run("api", "repos/" + repo + "/commits/" + head + "/check-runs?per_page=100"))["check_runs"]
+        for row in rows:
+            if row.get("conclusion") != "failure":
+                continue
+            notes = json.loads(run("api", "repos/" + repo + "/check-runs/" + str(row["id"]) + "/annotations"))
+            if any(word in (n.get("message") or "") for n in notes for word in NOT_STARTED):
+                return ("GitHub Actions 작업이 시작하지 않음(결제·무료 시간 한도). 코드 실패가 아니며 재실행해도 낫지 않음. "
+                        "로컬에서 검사를 돌리고 Settings > Billing 을 확인하세요.")
+        failed = [r["name"] for r in rows if r.get("conclusion") == "failure"]
+        return "실패한 검사: " + ", ".join(failed) if failed else ""
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+        return "실패 이유를 읽지 못함"
+
+
 def snapshot(repo, number, run=run_gh):
     if not isinstance(repo, str) or len(repo.split("/")) != 2 or not all(
         part and all(c.isalnum() or c in "-_." for c in part) for part in repo.split("/")
@@ -39,10 +59,12 @@ def snapshot(repo, number, run=run_gh):
         if c.get("__typename") == "StatusContext" or "state" in c:
             return c.get("state") == "SUCCESS"
         return c.get("status") == "COMPLETED" and c.get("conclusion") == "SUCCESS"
+    green = bool(checks) and all(map(passing, checks))
     return {"head": pr["headRefOid"], "base": base, "base_sha": ref["object"]["sha"],
             "eligible": pr["state"] == "OPEN" and not pr["isDraft"] and
-            pr["mergeable"] == "MERGEABLE" and bool(checks) and all(map(passing, checks)),
-            "url": pr["url"], "checks": len(checks)}
+            pr["mergeable"] == "MERGEABLE" and green,
+            "url": pr["url"], "checks": len(checks),
+            "why": "" if green or not checks else diagnose(repo, pr["headRefOid"], run)}
 
 
 def timestamp(value):
