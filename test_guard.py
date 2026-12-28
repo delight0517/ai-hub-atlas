@@ -1,7 +1,7 @@
 import json
 import unittest
 from pathlib import Path
-from guard import plan
+from guard import plan, RETENTION_SECONDS
 
 class GuardTest(unittest.TestCase):
     def setUp(self):
@@ -28,5 +28,37 @@ class GuardTest(unittest.TestCase):
 
     def test_route(self):
         self.assertEqual(plan(self.ledger,"acquire",{**self.req,"resource":{}},100)["state"],"unknown")
+
+    def test_same_repo_different_branch_and_case_conflicts(self):
+        r=plan(self.ledger,"acquire",self.req,100)
+        other={"kind":"github","repository":"DELIGHT0517/BRAINWIRE-APP","branch":"other"}
+        ledger={**r["ledger"],"routes":{**r["ledger"]["routes"],"other":other}}
+        req={**self.req,"topic":"other","resource":other,"leaseId":"lease-2","paths":["GAMES/A/file.js"]}
+        self.assertEqual(plan(ledger,"acquire",req,101)["state"],"held")
+
+    def test_distinct_repos_can_run_in_parallel(self):
+        r=plan(self.ledger,"acquire",self.req,100)
+        other={"kind":"github","repository":"delight0517/other","branch":"main"}
+        ledger={**r["ledger"],"routes":{**r["ledger"]["routes"],"other":other}}
+        req={**self.req,"topic":"other","resource":other,"leaseId":"lease-2"}
+        self.assertEqual(plan(ledger,"acquire",req,101)["state"],"proposed")
+
+    def test_retention_never_deletes_unreleased_or_unknown_age(self):
+        now=RETENTION_SECONDS*2
+        old={"released":True,"releasedAt":now-RETENTION_SECONDS}
+        recent={"released":True,"releasedAt":now-1}
+        unknown={"released":True}
+        expired={"released":False,"expiresAt":1,"resource":self.req["resource"],"paths":["unrelated"]}
+        ledger={**self.ledger,"leases":[old,recent,unknown,expired]}
+        result=plan(ledger,"acquire",self.req,now)
+        self.assertEqual(result["state"],"proposed")
+        self.assertNotIn(old,result["ledger"]["leases"])
+        for lease in (recent,unknown,expired): self.assertIn(lease,result["ledger"]["leases"])
+
+    def test_release_requires_time_and_records_it(self):
+        r=plan(self.ledger,"acquire",self.req,100)
+        self.assertEqual(plan(r["ledger"],"release",self.req,None)["state"],"unknown")
+        released=plan(r["ledger"],"release",self.req,110)
+        self.assertEqual(released["lease"]["releasedAt"],110)
 
 if __name__ == "__main__": unittest.main()
