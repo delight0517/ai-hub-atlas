@@ -29,6 +29,11 @@ class WorkLedger:
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
+    @staticmethod
+    def task_key(task_id: str) -> str:
+        """One stable key per For AI request, however the objective is worded."""
+        return hashlib.sha256(("forai:" + task_id.strip().lower()).encode("utf-8")).hexdigest()
+
     @contextmanager
     def _locked(self) -> Iterator[None]:
         deadline = time.monotonic() + 5
@@ -60,9 +65,10 @@ class WorkLedger:
         os.replace(temp, self.path)
 
     def check_in(self, *, project_key: str, objective: str, output_paths: list[str],
-                 owner: str, session_id: str, now: float | None = None) -> dict[str, Any]:
+                 owner: str, session_id: str, task_id: str = "",
+                 now: float | None = None) -> dict[str, Any]:
         now = time.time() if now is None else now
-        key = self.work_key(project_key, objective, output_paths)
+        key = self.task_key(task_id) if task_id.strip() else self.work_key(project_key, objective, output_paths)
         with self._locked():
             data = self._read()
             existing = data["works"].get(key)
@@ -76,6 +82,7 @@ class WorkLedger:
             work = {
                 "id": uuid.uuid4().hex,
                 "work_key": key,
+                "task_id": task_id.strip(),
                 "project_key": project_key,
                 "objective": objective,
                 "output_paths": output_paths,
@@ -97,6 +104,27 @@ class WorkLedger:
             if not work:
                 raise KeyError("unknown work key")
             work.update({"status": "completed", "completed_at": now, "result": result})
+            self._write(data)
+            return work
+
+    def record_done(self, task_id: str, *, result: dict[str, Any], owner: str,
+                    now: float | None = None) -> dict[str, Any]:
+        """Mark a For AI task finished, including work done outside this ledger."""
+        if not task_id.strip():
+            raise ValueError("task_id is required")
+        if not result:
+            raise ValueError("evidence of completion is required")
+        now = time.time() if now is None else now
+        key = self.task_key(task_id)
+        with self._locked():
+            data = self._read()
+            work = data["works"].get(key) or {
+                "id": uuid.uuid4().hex, "work_key": key, "task_id": task_id.strip(),
+                "project_key": "for-ai", "objective": task_id.strip(), "output_paths": [],
+                "owner": owner, "session_id": "", "started_at": now, "heartbeat_at": now,
+            }
+            work.update({"status": "completed", "completed_at": now, "result": result})
+            data["works"][key] = work
             self._write(data)
             return work
 

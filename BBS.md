@@ -105,3 +105,12 @@ PC 재부팅 뒤 자동 실행은 다루지 않습니다.
 
 `python -m unittest -v test_bbs_release`로 모의 GitHub 검사와 예약·충돌·실패
 처리를 확인합니다. 실제 병합과 배포는 별도의 운영 검증이 필요합니다.
+
+## For AI 할 일은 Task ID 하나로 점유 (2026-12-29)
+
+- 일을 잡기 전 `POST /api/work/check-in` 에 `task_id`(For AI Task ID)를 넣습니다. 같은 ID는 설명이 달라도 같은 일입니다.
+  `reuse_completed` 면 다시 하지 않고, `duplicate_active` 면 다른 곳이 하는 중입니다.
+- 다른 곳(클라우드, 다른 컴퓨터, 사람)에서 끝난 일은 `POST /api/work/done`
+  `{"task_id": "...", "owner": "...", "result": {"evidence": "PR·커밋·주소"}}` 로 적습니다. 증거 없이는 거절됩니다.
+- For AI 시트의 `처리장부` 탭이 클라우드 쪽 같은 기록입니다. 잡기 전에 ID가 거기 있으면 건너뜁니다.
+- 접수(For AI에 새 줄 추가)는 점유가 필요 없습니다. 기존 줄을 고치거나 코드·운영을 바꿀 때만 점유합니다.
