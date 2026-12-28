@@ -42,6 +42,14 @@ decorative layouts and unsupported claims. Inspect rendered pages for clipping
 and verify calculations. Use slides when requested. Read the bundled
 skills/game-design-portfolio/SKILL.md for the full workflow when available.
 
+## BBS release queue
+
+Read BBS.md for the local API and release queue. Inspect the current job and
+its exact head/base SHAs before changing its state. Never approve a merge on
+behalf of the user without explicit approval of the displayed full head SHA.
+Pause, delay and resume through the documented API. A merged PR does not prove
+deployment. Verify the deployment record and the actual service separately.
+
 ## Installation
 Place AGENTS.md in the project root for Codex-compatible agents.
 For Claude-compatible agents, place CLAUDE.md in the project root.
@@ -57,6 +65,9 @@ def pack():
         for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "CHATGPT.md"):
             z.writestr(name, RULES.encode("utf8"))
         from pathlib import Path
+        root = Path(__file__).resolve().parent
+        for name in ("BBS.md", "bbs-openapi.json"):
+            z.write(root / name, name)
         skill = Path(__file__).resolve().parent / "skills/game-design-portfolio/SKILL.md"
         z.writestr("skills/game-design-portfolio/SKILL.md", skill.read_bytes())
         z.writestr("README.md", "# Atlas agent pack\n\n" + RULES)
@@ -69,7 +80,8 @@ def hub_pack():
     names = ("discovery.py", "atlas-manifest.json", "server.py", "coordination.py", "art_permission.py", "psd_contract.py",
              "psd_reader.py", "method_review.py", "paint_export.py", "stroke_psd.py", "drawing_runner.py",
              "index.html", "paint.html", "paint.js", "agent_pack.py",
-             "launch_ai_hub_atlas.bat")
+             "launch_ai_hub_atlas.bat", "bbs_release.py", "bbs_api.py", "bbs.html",
+             "BBS.md", "bbs-openapi.json", "browser_dual_runner.py", "browser_dual_trace.py")
     with ZipFile(buf, "w", ZIP_DEFLATED) as z:
         for name in names:
             z.write(root / name, name)
