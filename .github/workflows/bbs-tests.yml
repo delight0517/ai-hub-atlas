@@ -18,4 +18,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest -v test_bbs_release
-      - run: python -m py_compile bbs_release.py bbs_api.py server.py
+      - run: python -m unittest -v test_supervise
+      - run: python -m py_compile bbs_release.py bbs_api.py server.py supervise.py
