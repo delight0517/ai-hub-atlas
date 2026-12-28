@@ -48,7 +48,7 @@ async function refresh(){
  if(['paused','waiting'].includes(j.state))button('시간 변경',()=>{
  const t=prompt('시간대 포함 ISO 8601 시각을 입력하세요. 예: 2026-12-29T09:00:00+09:00');if(t)act(j.id,'delay',undefined,t);
  });
- if(['paused','waiting','blocked'].includes(j.state))button('취소',()=>act(j.id,'cancel'));
+ if(['paused','waiting','blocked'].includes(j.state)||(j.state==='uncertain'&&j.attempts>=12))button('취소',()=>act(j.id,'cancel'));
  if(j.state==='merged')button('배포 상태 확인',async()=>{
  try{const sha=j.detail.match(/[0-9a-f]{40}/)?.[0];if(!sha)throw Error('병합 SHA 없음');
  const r=await api('deployment',{repo:j.repo,sha});a.append(el('pre',JSON.stringify(r,null,2)))}catch(e){$('message').textContent=e.message}
