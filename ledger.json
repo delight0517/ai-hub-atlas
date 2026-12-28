@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 3,
+  "revision": 4,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -59,6 +59,25 @@
         "README.md"
       ],
       "expiresAt": 1798465367,
+      "released": false
+    },
+    {
+      "topic": "mobile-bbs-control",
+      "device": "chatgpt-cloud",
+      "task": "safe-lease-retention",
+      "actor": "delight0517",
+      "leaseId": "safe-retention-1798496008",
+      "baseRevision": "eb6b83b9ceedfe9dc94b334e1c2f7500e7df4b46",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "bbs-mobile-control"
+      },
+      "paths": [
+        "guard.py",
+        "test_guard.py"
+      ],
+      "expiresAt": 1798496908,
       "released": false
     }
   ],
