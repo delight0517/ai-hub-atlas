@@ -111,6 +111,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        from urllib.parse import unquote
+        if any(part.startswith(".") for part in unquote(urlparse(self.path).path).replace("\\", "/").split("/") if part):
+            self._send_json(403, {"error": "Private path"})
+            return
+        from bbs_api import handle as bbs_handle
+        if bbs_handle(self):
+            return
         if urlparse(self.path).path == "/downloads/atlas-hub.zip":
             from agent_pack import hub_pack
             data = hub_pack()
@@ -172,6 +179,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        from bbs_api import handle as bbs_handle
+        if bbs_handle(self):
+            return
         parsed = urlparse(self.path)
         if parsed.path in ("/api/browser-dual/start", "/api/browser-dual/stop"):
             origin = self.headers.get("Origin")
@@ -269,6 +279,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    from bbs_api import start_worker
+    start_worker()
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("127.0.0.1", PORT), Handler) as httpd:
         url = f"http://127.0.0.1:{PORT}"
