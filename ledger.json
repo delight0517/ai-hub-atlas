@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 10,
+  "revision": 11,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -139,6 +139,23 @@
       "expiresAt": 1798497717,
       "released": true,
       "releasedAt": 1798496859
+    },
+    {
+      "topic": "for-ai-task-bridge",
+      "device": "chatgpt-cloud",
+      "task": "mobile-bbs-bridge-connect",
+      "actor": "delight0517",
+      "leaseId": "bridge-connect-1798498167",
+      "baseRevision": "2026-12-28T16:08:27.293Z",
+      "resource": {
+        "kind": "drive",
+        "fileId": "1OKuo7C8pmx3v_Ud1GY8z-dut-rBLDkQNuWbI198roUU"
+      },
+      "paths": [
+        "."
+      ],
+      "expiresAt": 1798499067,
+      "released": false
     }
   ],
   "events": []
