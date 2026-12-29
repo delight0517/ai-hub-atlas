@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 21,
+  "revision": 22,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -264,6 +264,28 @@
       "expiresAt": 1798511415,
       "released": true,
       "releasedAt": 1798511267
+    },
+    {
+      "topic": "brainwire",
+      "device": "chatgpt-cloud",
+      "task": "school7-approved-merge",
+      "actor": "delight0517",
+      "leaseId": "school7-merge-1798513422",
+      "baseRevision": "56914a45c7d5fd9caf3a9a60e4a856f49c1cb5d8",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/brainwire-app",
+        "branch": "main"
+      },
+      "paths": [
+        "public/games/school-line",
+        "public/games/list.html",
+        "server/tests/school_line_story.test.mjs",
+        "GAME_HANDOFF.md",
+        "docs/SCHOOL_INDOOR_CONCEPT.md"
+      ],
+      "expiresAt": 1798514322,
+      "released": false
     }
   ],
   "events": [
