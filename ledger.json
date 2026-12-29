@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 27,
+  "revision": 28,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -344,7 +344,7 @@
       "actor": "delight0517",
       "leaseId": "approved-standing-1798514427-0",
       "expiresAt": 1798515327,
-      "released": false
+      "released": true
     },
     {
       "topic": "atlas-bbs",
@@ -362,7 +362,7 @@
       "actor": "delight0517",
       "leaseId": "approved-standing-1798514427-1",
       "expiresAt": 1798515327,
-      "released": false
+      "released": true
     }
   ],
   "events": [
@@ -425,6 +425,26 @@
       "status": "primary-live-revision-verified",
       "deployment": "rogan2534 verified; secondary HTTP 503",
       "at": 1798514270
+    },
+    {
+      "topic": "brainwire",
+      "task": "approved-standing-merge",
+      "actor": "delight0517",
+      "head": "8d9be3e5deda33ac34166b5de6bba1f20ab53710",
+      "pr": 316,
+      "status": "merged",
+      "ci": "user-approved-known-ci-failure",
+      "deployment": "pending-live-revision; workflow-run-52440667409-failed-before-steps",
+      "at": 1798514718
+    },
+    {
+      "topic": "atlas-bbs",
+      "task": "approved-standing-merge",
+      "actor": "delight0517",
+      "head": "983cedadb0c2d410016710fca70bd389c08e7fbf",
+      "pr": 9,
+      "status": "merged",
+      "at": 1798514718
     }
   ]
 }
