@@ -63,5 +63,28 @@ class LockTest(unittest.TestCase):
         self.assertEqual((name, len(tried)), ("ok", 1))
 
 
+
+
+class ProxyFallbackTest(unittest.TestCase):
+    def test_uses_pull_request_only_when_the_proxy_forbids_ref_writes(self):
+        used = []
+
+        class Api(GitHub):
+            def write_ref(self, *a):
+                raise Refused(self.reason)
+
+            def write_pr(self, *a):
+                used.append(a)
+                return "sha"
+
+        api = Api()
+        api.reason = "not permitted through this proxy"
+        self.assertEqual(api.write("h", {}, "m"), "sha")
+        api.reason = "HTTP 422"
+        with self.assertRaises(Refused):
+            api.write("h", {}, "m")
+        self.assertEqual(len(used), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
