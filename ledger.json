@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 31,
+  "revision": 32,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -59,7 +59,8 @@
         "README.md"
       ],
       "expiresAt": 1798465367,
-      "released": false
+      "released": true,
+      "releasedAt": 1798542562
     },
     {
       "topic": "mobile-bbs-control",
