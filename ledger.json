@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 13,
+  "revision": 14,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -175,6 +175,24 @@
         "public/games/list.html",
         "server/tests/school_line_story.test.mjs",
         "GAME_HANDOFF.md"
+      ],
+      "expiresAt": 1798509500,
+      "released": false
+    },
+    {
+      "topic": "brainwire",
+      "device": "chatgpt-cloud",
+      "task": "school7-render-repair",
+      "actor": "delight0517",
+      "leaseId": "school7-concept-1798508800",
+      "baseRevision": "56914a45c7d5fd9caf3a9a60e4a856f49c1cb5d8",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/brainwire-app",
+        "branch": "main"
+      },
+      "paths": [
+        "docs/SCHOOL_INDOOR_CONCEPT.md"
       ],
       "expiresAt": 1798509500,
       "released": false
