@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 18,
+  "revision": 20,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -236,6 +236,30 @@
         "public/games/school-line/game.js",
         "public/games/school-line/trial.mjs",
         "public/games/school-line/trial.test.mjs"
+      ],
+      "expiresAt": 1798511415,
+      "released": true,
+      "releasedAt": 1798510515
+    },
+    {
+      "topic": "brainwire",
+      "device": "chatgpt-cloud",
+      "task": "school7-public-gate-compat",
+      "actor": "delight0517",
+      "leaseId": "school7-public-handoff-1798510515",
+      "baseRevision": "56914a45c7d5fd9caf3a9a60e4a856f49c1cb5d8",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/brainwire-app",
+        "branch": "main"
+      },
+      "paths": [
+        "public/games/list.html",
+        "public/games/school-line/index.html",
+        "public/games/school-line/game.js",
+        "public/games/school-line/trial.mjs",
+        "public/games/school-line/trial.test.mjs",
+        "GAME_HANDOFF.md"
       ],
       "expiresAt": 1798511415,
       "released": false
