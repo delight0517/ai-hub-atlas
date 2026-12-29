@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 20,
+  "revision": 21,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -262,7 +262,8 @@
         "GAME_HANDOFF.md"
       ],
       "expiresAt": 1798511415,
-      "released": false
+      "released": true,
+      "releasedAt": 1798511267
     }
   ],
   "events": [
@@ -278,6 +279,16 @@
       "ci": "not-reported",
       "deployment": "not-deployed",
       "at": 1798509096
+    },
+    {
+      "topic": "brainwire",
+      "task": "school7-public-gate-compat",
+      "actor": "delight0517",
+      "head": "e144151e9c34a19976f8647736124df10ce434fc",
+      "pr": "https://github.com/delight0517/brainwire-app/pull/297",
+      "status": "awaiting-new-head-approval",
+      "ci": "local-game-check-passed; full-ci-rerun",
+      "at": 1798511267
     }
   ]
 }
