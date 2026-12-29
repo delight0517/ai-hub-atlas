@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 15,
+  "revision": 16,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -198,6 +198,24 @@
       "expiresAt": 1798509500,
       "released": true,
       "releasedAt": 1798509096
+    },
+    {
+      "topic": "brainwire",
+      "device": "chatgpt-cloud",
+      "task": "school7-ci-gate-order",
+      "actor": "delight0517",
+      "leaseId": "school7-gates-1798510457",
+      "baseRevision": "56914a45c7d5fd9caf3a9a60e4a856f49c1cb5d8",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/brainwire-app",
+        "branch": "main"
+      },
+      "paths": [
+        "public/games/school-line/index.html"
+      ],
+      "expiresAt": 1798511357,
+      "released": false
     }
   ],
   "events": [
