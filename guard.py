@@ -7,6 +7,8 @@ import unicodedata
 KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 RETENTION_SECONDS = 30 * 24 * 60 * 60
+# A lease lasts 15 minutes; one not renewed for this long after that is abandoned.
+STALE_GRACE_SECONDS = 60 * 60
 
 
 def resource_identity(resource):
@@ -75,32 +77,37 @@ def plan(ledger, action, request, now=None):
         raise ValueError("drive_requires_whole_file")
     if not request.get("baseRevision"):
         return {"state":"unknown","reason":"base_revision_missing"}
-    # Expired leases remain blockers until explicitly released or recovered.
+    # Freshly expired leases still block; abandoned ones are released on the next acquire.
     identity = resource_identity(route)
     active = [l for l in ledger["leases"] if not l.get("released")
               and resource_identity(l["resource"]) == identity]
     if action == "acquire":
         conflicts = [l for l in active if any(contains(a,b) or contains(b,a)
                      for a in paths for b in scopes(l["paths"]))]
-        if conflicts:
-            return {"state":"held","blockers":conflicts}
-        if type(now) is not int or now <= 0 or not request.get("leaseId") or not KEY.fullmatch(request["leaseId"]):
+        clock = type(now) is int and now > 0
+        stale = [l for l in conflicts if clock and type(l.get("expiresAt")) is int
+                 and now >= l["expiresAt"] + STALE_GRACE_SECONDS]
+        if len(stale) < len(conflicts):
+            return {"state":"held","blockers":[l for l in conflicts if l not in stale]}
+        if not clock or not request.get("leaseId") or not KEY.fullmatch(request["leaseId"]):
             raise ValueError("trusted_time_and_unique_lease_id_required")
         if any(l.get("leaseId")==request["leaseId"] for l in ledger["leases"]):
             raise ValueError("duplicate_lease_id")
         lease = {k:request[k] for k in ("topic","device","task","actor","leaseId","baseRevision")}
         lease.update(resource=route,paths=paths,expiresAt=now+900,released=False)
+        closed = {**ledger,"leases":[{**l,"released":True,"releasedAt":now,"releasedBy":"expired"}
+                  if l in stale else l for l in ledger["leases"]]}
         return {"state":"proposed","ledger":{**ledger,"revision":ledger["revision"]+1,
-                "leases":[*prune_released(ledger,now),lease]},"lease":lease}
+                "leases":[*prune_released(closed,now),lease]},"lease":lease}
     lease = next((l for l in active if all(l.get(k)==request.get(k)
                   for k in ("leaseId","topic","device","task","actor"))), None)
-    if not lease or not all(any(contains(a,b) for a in lease["paths"]) for b in paths):
+    if not lease or not all(any(contains(a,b) for a in scopes(lease["paths"])) for b in paths):
         return {"state":"unknown","reason":"owner_or_scope_mismatch"}
     if action == "check":
         if now is None or now >= lease["expiresAt"]:
             return {"state":"unknown","reason":"time_unverified_or_expired"}
         return {"state":"verified","lease":lease}
-    if paths != lease["paths"]:
+    if paths != scopes(lease["paths"]):
         return {"state":"unknown","reason":"scope_mismatch"}
     if action == "renew" and (type(now) is not int or now <= 0 or now >= lease["expiresAt"]):
         return {"state":"unknown","reason":"time_unverified_or_expired"}
