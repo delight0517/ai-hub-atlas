@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 33,
+  "revision": 34,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -403,7 +403,8 @@
         "test_guard.py"
       ],
       "expiresAt": 1798543442,
-      "released": false
+      "released": true,
+      "releasedAt": 1798542607
     },
     {
       "topic": "mobile-bbs-control",
