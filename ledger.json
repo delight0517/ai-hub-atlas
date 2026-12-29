@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 29,
+  "revision": 30,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -380,7 +380,8 @@
         "bbs-lock-selftest"
       ],
       "expiresAt": 1798543126,
-      "released": false
+      "released": true,
+      "releasedAt": 1798542242
     }
   ],
   "events": [
