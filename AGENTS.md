@@ -11,4 +11,5 @@ mobile_gg.py는 수집한 증거의 판정 보조 도구다. 연결 도구 없�
 - ledger.json 읽기나 임대 갱신이 404 면 그 GitHub 계정이 이 비공개 저장소의 협업자가 아닐 가능성이 큽니다(GitHub 는 권한이 없으면 404). 12-29 확인: delight0517-art 는 brainwire-app 에 쓰기 권한이 있고 이 저장소에는 권한이 없습니다.
 - 점유를 읽거나 잡지 못해도 끝난 작업을 버리지 않습니다. 대상 저장소의 **새 브랜치와 초안 PR** 로 올립니다: 커밋한 폴더에서 `python <atlas master>/safe_push.py`. 강제 push·병합·배포는 하지 않습니다.
 - 병합·배포 전에는 지금처럼 점유와 최신 버전을 확인합니다. 확인이 안 되면 PR 로 남겨 둡니다.
+- 점유 명령(실제 ledger 에 적용): `python bbs_lock.py status|claim|check|release` (이 브랜치에서 실행, gh 로그인 필요). 예: `python bbs_lock.py claim --topic brainwire --paths public/games/expo --task expo-draft`.
 
