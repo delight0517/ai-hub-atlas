@@ -158,6 +158,19 @@ def pull_state(repo, number, run=run_gh):
             "head": pr["head"]["sha"], "merge_sha": pr.get("merge_commit_sha")}
 
 
+def job_hint(repo, row, run=run_gh):
+    """Short cause note for a red Actions job; empty when it cannot be read."""
+    try:
+        if row["app"]["slug"] != "github-actions":
+            return ""
+        from run_diagnostics import LABELS, classify  # imported here to avoid a cycle
+        job = json.loads(run("api", "repos/" + repo + "/actions/jobs/" + str(row["id"])))
+        kind, step = classify(job)
+        return " (" + LABELS[kind] + (": " + step if step else "") + ")"
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError):
+        return ""
+
+
 def diagnose(repo, head, run=run_gh):
     """Say why checks are not green. A job that never started is not a code failure."""
     try:
@@ -169,7 +182,7 @@ def diagnose(repo, head, run=run_gh):
             if any(word in (n.get("message") or "") for n in notes for word in NOT_STARTED):
                 return ("GitHub Actions 작업이 시작하지 않음(결제·무료 시간 한도). 코드 실패가 아니며 재실행해도 낫지 않음. "
                         "로컬에서 검사를 돌리고 Settings > Billing 을 확인하세요.")
-        failed = [r["name"] for r in rows if r.get("conclusion") == "failure"]
+        failed = [r["name"] + job_hint(repo, r, run) for r in rows if r.get("conclusion") == "failure"]
         return "실패한 검사: " + ", ".join(failed) if failed else ""
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
         return "실패 이유를 읽지 못함"
