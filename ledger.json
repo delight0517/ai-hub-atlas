@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 26,
+  "revision": 27,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -325,6 +325,44 @@
       },
       "expiresAt": 1798514495,
       "released": true
+    },
+    {
+      "topic": "brainwire",
+      "baseRevision": "17aed5fd7d211c9281ef024a3e391bc0ea5e2c8a",
+      "paths": [
+        ".atlas",
+        ".github/workflows/deploy-queue.yml",
+        ".github/workflows/atlas-release-checks.yml"
+      ],
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/brainwire-app",
+        "branch": "main"
+      },
+      "device": "chatgpt-cloud",
+      "task": "approved-standing-merge",
+      "actor": "delight0517",
+      "leaseId": "approved-standing-1798514427-0",
+      "expiresAt": 1798515327,
+      "released": false
+    },
+    {
+      "topic": "atlas-bbs",
+      "baseRevision": "e83e7dc4e9f13d4390806cca25beb714ee7628d8",
+      "paths": [
+        "BBS.md"
+      ],
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "master"
+      },
+      "device": "chatgpt-cloud",
+      "task": "approved-standing-merge",
+      "actor": "delight0517",
+      "leaseId": "approved-standing-1798514427-1",
+      "expiresAt": 1798515327,
+      "released": false
     }
   ],
   "events": [
