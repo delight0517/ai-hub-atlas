@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 25,
+  "revision": 26,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -306,7 +306,7 @@
         "branch": "main"
       },
       "expiresAt": 1798514495,
-      "released": false
+      "released": true
     },
     {
       "topic": "atlas-bbs",
@@ -324,7 +324,7 @@
         "branch": "master"
       },
       "expiresAt": 1798514495,
-      "released": false
+      "released": true
     }
   ],
   "events": [
@@ -358,6 +358,35 @@
       "pr": 297,
       "status": "merged-deployment-pending",
       "at": 1798513595
+    },
+    {
+      "topic": "brainwire",
+      "task": "standing-release-policy",
+      "actor": "delight0517",
+      "head": "deed2909bccd395970a3bf078397987c75b0ecb4",
+      "pr": "https://github.com/delight0517/brainwire-app/pull/316",
+      "status": "pr-open-remote-ci-failed",
+      "ci": "local-games-room-policy-pass; full-ci-70-of-71; remote-retry-failed",
+      "deployment": "not-merged",
+      "at": 1798514270
+    },
+    {
+      "topic": "atlas-bbs",
+      "task": "standing-release-policy",
+      "actor": "delight0517",
+      "head": "f1184df1abc809324e2cf3958b7f9c983cbaf470",
+      "pr": "https://github.com/delight0517/ai-hub-atlas/pull/9",
+      "status": "pr-open",
+      "at": 1798514270
+    },
+    {
+      "topic": "brainwire",
+      "task": "school7-approved-merge",
+      "head": "17aed5fd7d211c9281ef024a3e391bc0ea5e2c8a",
+      "pr": 297,
+      "status": "primary-live-revision-verified",
+      "deployment": "rogan2534 verified; secondary HTTP 503",
+      "at": 1798514270
     }
   ]
 }
