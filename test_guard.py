@@ -21,6 +21,21 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(plan(r["ledger"],"check",self.req,2000)["state"],"unknown")
         self.assertEqual(plan(r["ledger"],"acquire",{**self.req,"leaseId":"lease-2"},2000)["state"],"held")
 
+    def test_abandoned_lease_is_released_on_next_acquire(self):
+        r=plan(self.ledger,"acquire",self.req,100)
+        again={**self.req,"leaseId":"lease-2"}
+        self.assertEqual(plan(r["ledger"],"acquire",again,1000+3599)["state"],"held")
+        later=plan(r["ledger"],"acquire",again,1000+3600)
+        self.assertEqual(later["state"],"proposed")
+        old=next(l for l in later["ledger"]["leases"] if l["leaseId"]=="lease-1")
+        self.assertEqual((old["released"],old["releasedBy"]),(True,"expired"))
+
+    def test_hand_written_capital_paths_can_be_released(self):
+        req={**self.req,"paths":["AGENT.md"]}
+        r=plan(self.ledger,"acquire",req,100)
+        r["ledger"]["leases"][-1]["paths"]=["AGENT.md"]
+        self.assertEqual(plan(r["ledger"],"release",req,110)["state"],"proposed")
+
     def test_owner(self):
         r=plan(self.ledger,"acquire",self.req,100)
         self.assertEqual(plan(r["ledger"],"release",{**self.req,"actor":"other"},110)["state"],"unknown")
