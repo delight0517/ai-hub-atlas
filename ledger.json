@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 22,
+  "revision": 25,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -285,6 +285,45 @@
         "docs/SCHOOL_INDOOR_CONCEPT.md"
       ],
       "expiresAt": 1798514322,
+      "released": true,
+      "releasedAt": 1798513595
+    },
+    {
+      "topic": "brainwire",
+      "baseRevision": "17aed5fd7d211c9281ef024a3e391bc0ea5e2c8a",
+      "paths": [
+        ".atlas",
+        ".github/workflows/deploy-queue.yml",
+        ".github/workflows/atlas-release-checks.yml"
+      ],
+      "device": "chatgpt-cloud",
+      "task": "standing-release-policy",
+      "actor": "delight0517",
+      "leaseId": "standing-release-1798513595-0",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/brainwire-app",
+        "branch": "main"
+      },
+      "expiresAt": 1798514495,
+      "released": false
+    },
+    {
+      "topic": "atlas-bbs",
+      "baseRevision": "e83e7dc4e9f13d4390806cca25beb714ee7628d8",
+      "paths": [
+        "BBS.md"
+      ],
+      "device": "chatgpt-cloud",
+      "task": "standing-release-policy",
+      "actor": "delight0517",
+      "leaseId": "standing-release-1798513595-1",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "master"
+      },
+      "expiresAt": 1798514495,
       "released": false
     }
   ],
@@ -311,6 +350,14 @@
       "status": "awaiting-new-head-approval",
       "ci": "local-game-check-passed; full-ci-rerun",
       "at": 1798511267
+    },
+    {
+      "topic": "brainwire",
+      "task": "school7-approved-merge",
+      "head": "17aed5fd7d211c9281ef024a3e391bc0ea5e2c8a",
+      "pr": 297,
+      "status": "merged-deployment-pending",
+      "at": 1798513595
     }
   ]
 }
