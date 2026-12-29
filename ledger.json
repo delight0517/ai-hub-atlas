@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 28,
+  "revision": 29,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -363,6 +363,24 @@
       "leaseId": "approved-standing-1798514427-1",
       "expiresAt": 1798515327,
       "released": true
+    },
+    {
+      "topic": "atlas-bbs",
+      "device": "claude-cloud",
+      "task": "selftest",
+      "actor": "delight0517",
+      "leaseId": "selftest-30f8512c86",
+      "baseRevision": "81bfacbfe52e266bb1f48222e48690d32ba07147",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "master"
+      },
+      "paths": [
+        "bbs-lock-selftest"
+      ],
+      "expiresAt": 1798543126,
+      "released": false
     }
   ],
   "events": [
