@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 30,
+  "revision": 31,
   "routes": {
     "atlas-bbs": {
       "kind": "github",
@@ -382,6 +382,27 @@
       "expiresAt": 1798543126,
       "released": true,
       "releasedAt": 1798542242
+    },
+    {
+      "topic": "mobile-bbs-control",
+      "device": "claude-cloud",
+      "task": "no-stall",
+      "actor": "delight0517",
+      "leaseId": "no-stall-9d07a156b2",
+      "baseRevision": "27375a629c0ab77b992c0276d1eb8fb6fdfaeaea",
+      "resource": {
+        "kind": "github",
+        "repository": "delight0517/ai-hub-atlas",
+        "branch": "bbs-mobile-control"
+      },
+      "paths": [
+        "agents.md",
+        "guard.py",
+        "mobile_automation.md",
+        "test_guard.py"
+      ],
+      "expiresAt": 1798543442,
+      "released": false
     }
   ],
   "events": [
