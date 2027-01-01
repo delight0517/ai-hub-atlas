@@ -22,3 +22,10 @@ test('leaves a row that was reopened after the ledger entry', () => {
   assert.deepEqual(close([row('a', 'todo', '2026-12-29T09:00:00+09:00')], [entry('a')]), []);
   assert.deepEqual(close([row('a', 'todo', '2026-12-29T00:00:00Z')], [entry('a')]), []);
 });
+
+test('a spec document or a handoff note does not close the task', () => {
+  const tasks = [row('a', 'todo'), row('b', 'todo')];
+  const doc = ['a', 'x', 'https://docs.google.com/document/d/abc/edit', '2026-12-29 08:40', 'done'];
+  const handoff = ['b', 'x', 'PR #1', '2026-12-29 08:40', 'spec → [PC/구현] 인계'];
+  assert.deepEqual(close(tasks, [doc, handoff]), []);
+});
