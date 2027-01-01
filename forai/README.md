@@ -1,6 +1,6 @@
 # For AI 처리장부 지킴이
 
-`ledger_guard.gs` 는 For AI 시트 안에서 5분마다 돌며, `처리장부` 탭에 증거가 있는 일의 열린 줄을 `done` 으로 바꿉니다.
+`ledger_guard.gs` 는 For AI 시트 안에서 5분마다 돌며, `처리장부` 탭에 구현 증거(PR·커밋·배포)가 있고 넘길 일이 남지 않은 일의 열린 줄을 `done` 으로 바꿉니다.
 시험: `node --test forai/test_ledger_guard.mjs`
 
 ## 설치 (PC 브라우저, 한 번)
